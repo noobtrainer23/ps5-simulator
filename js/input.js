@@ -1,0 +1,480 @@
+// Unified input: keyboard, gamepads (standard mapping) and mouse-idle cursor
+// hiding. Everything is reduced to semantic actions:
+//   up down left right confirm back options guide x y l1 r1 l2 r2 select
+
+import { emit, state } from './state.js';
+import { hapticsInUse } from './haptics.js';
+
+const KEYS = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  Enter: 'confirm',
+  NumpadEnter: 'confirm',
+  ' ': 'confirm',
+  Escape: 'back',
+  Backspace: 'back',
+  BrowserBack: 'back',
+  Home: 'guide',
+  F1: 'guide',
+  '`': 'guide',
+  ContextMenu: 'options',
+  F2: 'options',
+  PageUp: 'l1',
+  PageDown: 'r1',
+};
+// Letter shortcuts only when no text field has focus.
+const LETTER_KEYS = { o: 'options', q: 'l1', e: 'r1', x: 'x', y: 'y', f: 'y', '/': 'search', s: 'search' };
+
+const BUTTONS = {
+  0: 'confirm',
+  1: 'back',
+  2: 'x',
+  3: 'y',
+  4: 'l1',
+  5: 'r1',
+  6: 'l2',
+  7: 'r2',
+  8: 'select',
+  9: 'options',
+  10: 'l3',
+  11: 'r3',
+  12: 'up',
+  13: 'down',
+  14: 'left',
+  15: 'right',
+  16: 'guide',
+  17: 'select',
+};
+
+const REPEATABLE = new Set(['up', 'down', 'left', 'right']);
+const FIRST_DELAY = 360;
+
+let handler = () => false;
+let device = 'keyboard';
+let padKind = 'xbox';
+let lastPad = null;
+const held = new Map(); // action -> { next, count }
+let cursorTimer = null;
+let suppressMouseUntil = 0;
+
+// The last move (up/down/left/right) and when: the focus ring's arrival flash
+// runs in its direction (ui/focusfx.js), and so does the focus wave (ui/overlay.js).
+let lastMove = { dir: null, at: 0 };
+const DIR_ANGLE = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 };
+let lastDir = null;
+
+export function setHandler(fn) {
+  handler = (action, info) => {
+    if (REPEATABLE.has(action)) lastMove = { dir: action, at: performance.now() };
+    lastDir = Object.hasOwn(DIR_ANGLE, action) ? { angle: DIR_ANGLE[action], at: performance.now() } : null;
+    lastAny = { action, at: performance.now() };
+    if (!inputTap) return fn(action, info);
+    const t0 = performance.now();
+    const r = fn(action, info);
+    inputTap(action, info && info.source, t0, performance.now());
+    return r;
+  };
+}
+
+// Debug mode (debug.js): every press with its handling time, and "that was a
+// hitch" (F8, or L3 + R3 together outside the on-screen keyboard, which uses
+// that pair itself).
+let inputTap = null;
+let markTap = null;
+export function setInputTap(fn) {
+  inputTap = fn || null;
+}
+export function setMarkTap(fn) {
+  markTap = fn || null;
+}
+const stickAt = { l3: 0, r3: 0 };
+function markCombo(action) {
+  if (!markTap || (action !== 'l3' && action !== 'r3')) return;
+  const now = performance.now();
+  stickAt[action] = now;
+  if (now - stickAt[action === 'l3' ? 'r3' : 'l3'] < 300 && !document.querySelector('.osk')) {
+    stickAt.l3 = stickAt.r3 = 0;
+    markTap('controller');
+  }
+}
+
+let lastAny = { action: null, at: 0 };
+/** The last button pressed and when (performance.now()), for the hitch log. */
+export function lastAction() {
+  return lastAny;
+}
+
+export function recentMove(within = 150) {
+  return performance.now() - lastMove.at <= within ? lastMove.dir : null;
+}
+
+/**
+ * Angle (radians, 0 = right, PI/2 = down) of the move just pressed, or null
+ * if the last press (within maxAge ms) wasn't a move.
+ */
+export function lastMoveAngle(maxAge = 250) {
+  return lastDir && performance.now() - lastDir.at <= maxAge ? lastDir.angle : null;
+}
+
+export function getDevice() {
+  return device;
+}
+
+/** 'xbox' | 'ps' | 'keyboard' — used for button prompts. */
+export function getPromptStyle(pref = 'auto') {
+  if (pref && pref !== 'auto') return pref;
+  if (device === 'gamepad') return padKind;
+  return 'keyboard';
+}
+
+function setDevice(d, kind) {
+  const changed = d !== device || (kind && kind !== padKind);
+  device = d;
+  if (kind) padKind = kind;
+  document.body.dataset.input = d;
+  if (d !== 'mouse') {
+    document.body.classList.add('hide-cursor');
+    suppressMouseUntil = performance.now() + 400;
+  }
+  if (changed) emit('device', { device, padKind });
+}
+
+// The Guide button can arrive twice (browser gamepad + native helper).
+let lastGuideAt = 0;
+
+function fire(action, source) {
+  markCombo(action);
+  if (action === 'guide') {
+    const now = performance.now();
+    if (now - lastGuideAt < 350) return;
+    lastGuideAt = now;
+  }
+  try {
+    handler(action, { source, repeat: false });
+  } catch (err) {
+    console.error('[input] handler error', err);
+  }
+}
+
+function fireRepeat(action) {
+  try {
+    handler(action, { source: 'gamepad', repeat: true });
+  } catch (err) {
+    console.error('[input] handler error', err);
+  }
+}
+
+function isTyping() {
+  const a = document.activeElement;
+  return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.readOnly;
+}
+
+/* ------------------------------------------------------------------ */
+/* Keyboard                                                            */
+/* ------------------------------------------------------------------ */
+
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'F8' && markTap) {
+      e.preventDefault();
+      if (!e.repeat) markTap('key');
+      return;
+    }
+    const typing = isTyping();
+    let action = KEYS[e.key];
+    if (typing) {
+      // Inside text fields, only a handful of keys navigate.
+      if (!['ArrowUp', 'ArrowDown', 'Escape', 'Enter', 'NumpadEnter', 'F1', 'Home'].includes(e.key)) return;
+      if (e.key === 'Home') return;
+    } else if (!action) {
+      action = LETTER_KEYS[e.key.toLowerCase()];
+    }
+    if (!action) return;
+    e.preventDefault();
+    setDevice('keyboard');
+    handler(action, { source: 'keyboard', repeat: e.repeat });
+  },
+  true
+);
+
+/* ------------------------------------------------------------------ */
+/* Mouse                                                               */
+/* ------------------------------------------------------------------ */
+
+window.addEventListener('mousemove', () => {
+  if (performance.now() < suppressMouseUntil) return;
+  document.body.classList.remove('hide-cursor');
+  if (device !== 'mouse') setDevice('mouse');
+  document.body.classList.remove('hide-cursor');
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => document.body.classList.add('hide-cursor'), 3500);
+});
+
+// Wheel input is intentional even if the pointer hasn't moved since gamepad use.
+window.addEventListener('wheel', () => {
+  if (device !== 'mouse') setDevice('mouse');
+  document.body.classList.remove('hide-cursor');
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => document.body.classList.add('hide-cursor'), 3500);
+}, { passive: true, capture: true });
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 3) {
+    e.preventDefault();
+    handler('back', { source: 'mouse' });
+  }
+});
+
+// Right-click opens the options menu for whatever is under the cursor.
+window.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (e.target.closest('input, textarea')) return;
+  const tile = e.target.closest('.tile:not(.sel)');
+  if (tile) tile.click();
+  setTimeout(() => handler('options', { source: 'mouse' }), tile ? 60 : 0);
+});
+
+/** True if the mouse is the active device (so hover may move focus). */
+export function mouseActive() {
+  return device === 'mouse' && performance.now() > suppressMouseUntil;
+}
+
+/* ------------------------------------------------------------------ */
+/* Gamepad                                                             */
+/* ------------------------------------------------------------------ */
+
+function kindOf(pad) {
+  const id = (pad.id || '').toLowerCase();
+  if (/054c|dualsense|dualshock|wireless controller|playstation|ps4|ps5/.test(id)) return 'ps';
+  return 'xbox';
+}
+
+const prevButtons = new Map(); // pad index -> Set(actions)
+
+let pollPads = true;
+
+/** The overlay window gets controller input from the native helper instead. */
+export function setGamepadPolling(on) {
+  pollPads = !!on;
+}
+
+let probe = null;
+/**
+ * While polling is off, call fn once the browser reports a press on any pad
+ * (it sees the controller again). The press itself isn't fired twice.
+ */
+export function setGamepadProbe(fn) {
+  probe = fn || null;
+}
+
+/** Input that arrives from the main process (native controller reading). */
+export function externalAction(action, { repeat = false, kind = null } = {}) {
+  setDevice('gamepad', kind === 'ps' || kind === 'xbox' ? kind : undefined);
+  if (repeat) {
+    // The helper repeats a held square or cross too; only where it's asked for.
+    if (!REPEATABLE.has(action) && !repeats(action)) return;
+    fireRepeat(action);
+  } else fire(action, 'gamepad');
+}
+
+/*
+ * Held buttons other than the directions repeat only while something asks for
+ * it, e.g. square on the on-screen keyboard, which then deletes letter after
+ * letter like a held Backspace. `test` says whether it still wants that; it
+ * returns 'gone' once it never will again.
+ */
+const repeaters = new Map(); // action -> [test]
+export function repeatWhile(action, test) {
+  if (!repeaters.has(action)) repeaters.set(action, []);
+  repeaters.get(action).push(test);
+}
+function repeats(action) {
+  const list = repeaters.get(action);
+  if (!list) return false;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const r = list[i]();
+    if (r === 'gone') list.splice(i, 1);
+    else if (r) return true;
+  }
+  return false;
+}
+
+/*
+ * The right stick, -1..1 each way (y down): from the browser's own reading of
+ * the controller, or from the helper's (controller passthrough). It moves the
+ * pointer on web pages in the launcher (ui/webpointer.js).
+ */
+const stick = { x: 0, y: 0, at: 0 };
+export function rightStick() {
+  // The helper says when it's let go; a reading older than that is stale.
+  return performance.now() - stick.at < 400 ? { x: stick.x, y: stick.y } : { x: 0, y: 0 };
+}
+export function externalStick(x, y) {
+  stick.x = +x || 0;
+  stick.y = +y || 0;
+  stick.at = performance.now();
+  if (stick.x || stick.y) setDevice('gamepad');
+}
+
+let hadFocus = true;
+let stickPush = 0; // how far the right stick is pushed this poll (squared)
+
+/** Buttons currently held on all pads (used to swallow presses across focus changes). */
+function currentPressed(pad) {
+  const pressed = new Set();
+  pad.buttons.forEach((b, i) => {
+    const a = BUTTONS[i];
+    if (a && (b.pressed || b.value > 0.6)) pressed.add(a);
+  });
+  return pressed;
+}
+
+/*
+ * The next poll: with the next frame while the launcher has the focus. Without
+ * it (a game or another app in front) nothing is read, only which buttons are
+ * held, so a slow beat does, and getting the focus back polls at once. Asking
+ * for every frame there kept the whole frame pipeline busy behind games, at
+ * the screen's rate (360 times a second on a 360 Hz screen).
+ */
+let slowPoll = 0;
+function pollAgain(focused) {
+  if (focused) requestAnimationFrame(poll);
+  else if (!slowPoll) {
+    slowPoll = setTimeout(() => {
+      slowPoll = 0;
+      requestAnimationFrame(poll);
+    }, 250);
+  }
+}
+function pollNow() {
+  if (!slowPoll) return;
+  clearTimeout(slowPoll);
+  slowPoll = 0;
+  requestAnimationFrame(poll);
+}
+window.addEventListener('focus', pollNow);
+// A web page in the launcher (the setup's SteamGridDB view) has the focus.
+document.addEventListener('focusin', pollNow);
+
+function poll(now) {
+  if (!pollPads) {
+    if (probe && document.hasFocus()) {
+      for (const pad of navigator.getGamepads ? navigator.getGamepads() : []) {
+        if (!pad || !pad.connected) continue;
+        const pressed = currentPressed(pad);
+        if (!pressed.size) continue;
+        prevButtons.set(pad.index, pressed);
+        const fn = probe;
+        probe = null;
+        fn();
+        break;
+      }
+    }
+    pollAgain(document.hasFocus());
+    return;
+  }
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  // Chromium keeps reporting the controller to background windows. The launcher
+  // must ignore it while a game (or the overlay) has focus — and a button that
+  // is still held when we get focus back must not count as a new press.
+  // A web page in the launcher (the setup's SteamGridDB view) can have the
+  // focus without the launcher losing it.
+  const focused = document.hasFocus() || (document.activeElement && document.activeElement.tagName === 'WEBVIEW' && state.window.focused !== false);
+  if (!focused || !hadFocus) {
+    held.clear();
+    for (const pad of pads) if (pad && pad.connected) prevButtons.set(pad.index, currentPressed(pad));
+    hadFocus = focused;
+    pollAgain(focused);
+    return;
+  }
+  const active = new Set();
+  for (const pad of pads) {
+    if (!pad || !pad.connected) continue;
+    const pressed = new Set();
+    pad.buttons.forEach((b, i) => {
+      const a = BUTTONS[i];
+      if (a && (b.pressed || b.value > 0.6)) pressed.add(a);
+    });
+    const [ax = 0, ay = 0, rx = 0, ry = 0] = pad.axes;
+    if (Math.abs(ax) > 0.55 && Math.abs(ax) > Math.abs(ay)) pressed.add(ax < 0 ? 'left' : 'right');
+    else if (Math.abs(ay) > 0.55) pressed.add(ay < 0 ? 'up' : 'down');
+    // The right stick of the pad pushed furthest.
+    if (rx * rx + ry * ry > 0.15 * 0.15 && rx * rx + ry * ry >= stickPush) {
+      stickPush = rx * rx + ry * ry;
+      externalStick(rx, ry);
+    }
+
+    const prev = prevButtons.get(pad.index) || new Set();
+    for (const a of pressed) {
+      if (!prev.has(a)) {
+        lastPad = pad.index;
+        setDevice('gamepad', kindOf(pad));
+        if (REPEATABLE.has(a)) {
+          // Only one direction auto-repeats at a time.
+          for (const k of [...held.keys()]) if (REPEATABLE.has(k)) held.delete(k);
+          held.set(a, { next: now + FIRST_DELAY, count: 0 });
+        } else if (repeats(a)) held.set(a, { next: now + FIRST_DELAY, count: 0 });
+        fire(a, 'gamepad');
+      }
+      active.add(a);
+    }
+    prevButtons.set(pad.index, pressed);
+  }
+  // Let go on every pad: the pointer stops.
+  if (!stickPush && stick.at && (stick.x || stick.y) && performance.now() - stick.at > 50) externalStick(0, 0);
+  stickPush = 0;
+
+  for (const [a, st] of held) {
+    if (!active.has(a) || (!REPEATABLE.has(a) && !repeats(a))) {
+      held.delete(a);
+      continue;
+    }
+    if (now >= st.next) {
+      st.count++;
+      st.next = now + (st.count > 6 ? 62 : st.count > 2 ? 85 : 115);
+      fireRepeat(a);
+    }
+  }
+  requestAnimationFrame(poll);
+}
+
+/*
+ * The browser's Gamepad API starts only when the launcher reads controllers
+ * itself. Once a page touches it, Chromium reads every controller through
+ * Windows.Gaming.Input for good (even behind a game): with controller
+ * passthrough the virtual DualSense's ~1000 reports a second cost ~1.5% of
+ * the CPU there, while the helper already brings the controller's presses.
+ */
+let gamepadApi = false;
+
+export function useGamepadApi() {
+  if (gamepadApi) return;
+  gamepadApi = true;
+  window.addEventListener('gamepadconnected', (e) => {
+    emit('gamepad', { connected: true, pad: e.gamepad, kind: kindOf(e.gamepad) });
+  });
+  window.addEventListener('gamepaddisconnected', (e) => {
+    prevButtons.delete(e.gamepad.index);
+    emit('gamepad', { connected: false, pad: e.gamepad, kind: kindOf(e.gamepad) });
+  });
+  requestAnimationFrame(poll);
+}
+
+export function connectedPads() {
+  if (!gamepadApi) return [];
+  return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter((p) => p && p.connected).map((p) => ({ index: p.index, id: p.id, kind: kindOf(p) }));
+}
+
+/** ui: a menu's own feedback (an edge bump): a DualSense gets the PS5's haptic for it instead (haptics.js). */
+export function rumble(strength = 0.25, duration = 40, { ui = false } = {}) {
+  if (!gamepadApi || device !== 'gamepad' || lastPad === null) return;
+  if (ui && hapticsInUse()) return;
+  const pad = navigator.getGamepads()[lastPad];
+  const act = pad && pad.vibrationActuator;
+  if (!act || !act.playEffect) return;
+  act.playEffect('dual-rumble', { duration, strongMagnitude: strength * 0.4, weakMagnitude: strength }).catch(() => {});
+}

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: gamesimu-ps5-interface
+    runtime: node
+    plan: free
+    buildCommand: node --check server.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 24.18.0
+      - key: HOST
+        value: 0.0.0.0

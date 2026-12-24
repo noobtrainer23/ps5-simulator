@@ -1,0 +1,130 @@
+/* The browser owns window chrome. Keep the original app viewport/proportions. */
+html.windowed { --chrome: 0px; }
+html.windowed #drag-strip { display: none; }
+#browser-game {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  z-index: 200;
+}
+
+/* GTA V logo tile over FivePlay's loading-screen logo; removed on first click. */
+#gtav-loading-brand[hidden] {
+  display: none;
+}
+#gtav-loading-brand {
+  position: fixed;
+  z-index: 240;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #070907;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1.2rem 3rem rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+#gtav-loading-brand img {
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0.4rem 1rem rgba(0, 0, 0, 0.8));
+}
+
+/* Small host button above an external browser game, below the PS menu. */
+#browser-game-guide[hidden] {
+  display: none;
+}
+#browser-game-guide {
+  position: fixed;
+  top: 1.4rem;
+  right: 1.6rem;
+  z-index: 250;
+  width: 4.8rem;
+  height: 4.8rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(10, 12, 18, 0.62);
+  color: #fff;
+  font: 600 1.9rem/1 "SST", var(--font, sans-serif);
+  box-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(0.8rem);
+  opacity: 0.72;
+  cursor: pointer;
+  transition: opacity 0.18s, transform 0.18s, background 0.18s;
+}
+#browser-game-guide:hover,
+#browser-game-guide:focus-visible {
+  opacity: 1;
+  background: rgba(20, 24, 36, 0.92);
+  transform: scale(1.06);
+  outline: none;
+}
+
+/* FC27-only measurements from the owner's 1920x1080 opening footage.
+   Existing hub animations, focus states and all other games retain their CSS. */
+.home-view .hub.fc27-reference .hub-main { left: 17.2rem; }
+.home-view .hub.fc27-reference .hub-logo-wrap {
+  margin-top: 22rem;
+  width: 55.4rem;
+  height: 22.5rem;
+  align-items: flex-start;
+}
+.home-view .hub.fc27-reference .hub-logo {
+  width: 100%;
+  height: auto;
+  /* Use only the original logo glyphs; its captured dark matte is not art. */
+  filter: brightness(10) grayscale(1);
+  mask-image: url('../assets/library/browser-ea-sports-fc-27/reference-logo.png');
+  mask-mode: luminance;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.fc27-platform { width: 7.6rem; height: 3.2rem; object-fit: contain; }
+#app:has(.home-view.active .hub.fc27-reference) #hero-bg .hero-scrim { opacity: 0; }
+#app:has(.home-view.active .hub.fc27-reference) #bg-canvas { visibility: hidden; }
+#app:has(.home-view.active .hub.fc27-reference) { background-color: rgb(4, 8, 12); }
+#app:has(.home-view.active .hub.fc27-reference) #hero-bg .hero-layer.still { inset: 0; }
+.home-view:has(.hub.fc27-reference) .tile-title { translate: -0.9rem -1.2rem; gap: 1rem; }
+
+/* GTA VI integration only; the shared dashboard layout is unchanged. */
+.home-view .hub.gtavi-reference .hub-logo-wrap { width:19.5rem;height:15.1rem;margin-top:18.65rem; }
+.home-view .hub.gtavi-reference .hub-logo { width:100%;height:auto;filter:none; }
+.home-view .hub.gtavi-reference .hub-desc { display:block;margin-top:2.8rem;max-width:77rem;font-size:3rem;line-height:1.4;font-weight:300; }
+.gtavi-platform { width:7.6rem;height:3.2rem;object-fit:contain; }
+.home-view:has(.hub.gtavi-reference) .tile-title { translate:-.9rem -1.2rem;gap:1rem; }
+
+/* RDR2-only reference measurements. Other hubs retain their original rules. */
+.home-view .hub.rdr2-reference .hub-main { left:17.1rem;top:32rem; }
+ .home-view .hub.rdr2-reference .rdr2-news { position:relative;height:47rem;font-family:"SST",var(--font);font-weight:300; }
+.home-view .hub.rdr2-reference .rdr2-news-badge { position:absolute;left:0;top:7.1rem;border:1px solid rgba(255,255,255,.65);padding:.6rem 1.5rem;font-size:1.8rem;line-height:2.6rem;font-weight:400;color:rgba(255,255,255,.9); }
+.home-view .hub.rdr2-reference .rdr2-news-title { position:absolute;left:0;top:13.3rem;margin:0;font-size:5.4rem;line-height:7.7rem;font-weight:300;white-space:nowrap;color:rgba(255,255,255,.82); }
+.home-view .hub.rdr2-reference .rdr2-news-description { position:absolute;left:0;top:28.5rem;margin:0;font-size:3rem;line-height:4.2rem;font-weight:300;white-space:nowrap;color:rgba(255,255,255,.72); }
+.home-view .hub.rdr2-reference .rdr2-news-more { position:absolute;left:.2rem;top:41rem;font-size:2.4rem;line-height:3rem;font-weight:500;color:rgba(255,255,255,.82); }
+.home-view .hub.rdr2-reference .hub-main.enter .rdr2-news { animation:logoIn calc(.7s * var(--spd)) var(--ease-out) both; }
+.home-view .hub.rdr2-reference .hub-btn:not(.primary) { height:5.2rem;border-radius:2.6rem; }
+.home-view .hub.rdr2-reference .hub-btn.round { width:5.2rem; }
+.rdr2-platform { width:6.5rem;height:3.25rem;object-fit:contain; }
+.home-view:has(.hub.rdr2-reference) .tile-title { translate:-1.8rem -1.2rem;gap:1rem; }
+#app:has(.home-view.active .hub.rdr2-reference) #hero-bg .hero-scrim { opacity:0; }
+#app:has(.home-view.active .hub.rdr2-reference) #bg-canvas { visibility:hidden; }
+#app:has(.home-view.active .hub.rdr2-reference) #hero-bg .hero-layer.still { inset:0; }
+
+/* Battlefield 6 only. Reference news is independent of the hero background. */
+.home-view .hub.bf6-reference .hub-main {left:17.2rem;top:32rem;}
+.home-view .hub.bf6-reference .bf6-news {position:relative;height:47rem;font-family:"SST",var(--font);font-weight:300;}
+.home-view .hub.bf6-reference .bf6-news-badge {position:absolute;left:0;top:16.5rem;border:1px solid rgba(255,255,255,.65);padding:.5rem 1rem;font-size:1.8rem;line-height:2.6rem;font-weight:400;}
+.home-view .hub.bf6-reference .bf6-news-title {position:absolute;left:0;top:22.5rem;margin:0;font-size:5.4rem;line-height:7.7rem;font-weight:300;white-space:nowrap;}
+.home-view .hub.bf6-reference .bf6-news-description {position:absolute;left:0;top:29.8rem;margin:0;font-size:3rem;line-height:4.2rem;font-weight:300;white-space:nowrap;}
+.home-view .hub.bf6-reference .bf6-news-more {position:absolute;left:0;top:42.4rem;font-size:2.4rem;line-height:3rem;font-weight:500;}
+.home-view .hub.bf6-reference .hub-main.enter .bf6-news {animation:logoIn calc(.7s * var(--spd)) var(--ease-out) both;}
+.home-view .hub.bf6-reference .hub-btn:not(.primary) { height:5.2rem;border-radius:2.6rem; }
+.home-view .hub.bf6-reference .hub-btn.round { width:5.2rem; }
+.bf6-platform {width:7.6rem;height:3.2rem;object-fit:contain;}
+.home-view:has(.hub.bf6-reference) .tile-title {translate:-.9rem -1.2rem;gap:1rem;}
+#app:has(.home-view.active .hub.bf6-reference) #bg-canvas {visibility:hidden;}
+#app:has(.home-view.active .hub.bf6-reference) #hero-bg .hero-layer.still {inset:0;}

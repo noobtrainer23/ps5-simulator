@@ -1,0 +1,627 @@
+// Game Library: header, collection tabs, a round sort / filter button and a
+// grid of large covers. The focused cover shows its name and store badge.
+
+import { h, escapeHtml, bump, clamp } from '../util.js';
+import { icon } from '../icons.js';
+import { state, on, sortGames, api, setSetting, sourceLabel, isInstalled } from '../state.js';
+import { sfx } from '../sound.js';
+import { rumble, mouseActive } from '../input.js';
+import { FocusList } from '../ui/overlay.js';
+import { tileArt } from '../ui/tiles.js';
+import { optionsMenu, filterPanel } from '../ui/dialogs.js';
+import { gameOptions, isRunning, launchGame } from '../ui/gameactions.js';
+import { addGamesMenu } from '../ui/gamehub.js';
+import { tileDownload, updateTileDownloads } from '../ui/downloads.js';
+import { t } from '../i18n.js';
+
+const COLS = 5;
+const SORTS = [
+  { value: 'recent', label: 'Recently Played' },
+  { value: 'added', label: 'Recently Added' },
+  { value: 'name', label: 'Name (A–Z)' },
+  { value: 'playtime', label: 'Play Time' },
+];
+const SOURCES = [
+  { value: 'all', label: 'All Sources' },
+  { value: 'steam', label: 'Steam' },
+  { value: 'epic', label: 'Epic Games' },
+  { value: 'xbox', label: 'Xbox' },
+  { value: 'ubisoft', label: 'Ubisoft Connect' },
+  { value: 'switch', label: 'Nintendo Switch' },
+  { value: 'switch2', label: 'Nintendo Switch 2' },
+  { value: 'pc', label: 'Shortcuts & PC' },
+];
+// Steam games the account owns but hasn't installed are in the collection too.
+const INSTALL_FILTERS = [
+  { value: 'all', label: 'All Games' },
+  { value: 'installed', label: 'Installed' },
+  { value: 'notInstalled', label: 'Not Installed' },
+];
+const TABS = [
+  { key: 'game', label: 'Your Collection' },
+  { key: 'favorites', label: 'Favorites' },
+  { key: 'media', label: 'Media' },
+  { key: 'hidden', label: 'Hidden' },
+];
+
+export class LibraryView {
+  constructor(router) {
+    this.router = router;
+    this.name = 'library';
+    this.usesHero = false;
+    this.tab = 'game';
+    // Keep collection order tied to when games were acquired, not when they
+    // were last played. Newly bought games appear first in Your Collection.
+    this.sort = 'added';
+    this.source = 'all';
+    this.installFilter = 'all';
+    this.zone = 'grid';
+    this.games = [];
+    this.build();
+    on('games', () => this.active && this.render(true));
+    on('running', () => this.active && this.render(true));
+    on('downloads', () => updateTileDownloads(this.grid));
+    on('settings', (k) => (k === 'tileStyle' || k === null) && this.active && this.render(true));
+  }
+
+  build() {
+    this.tabEls = TABS.map((tab, i) =>
+      h('button', {
+        class: 'lib-tab fx',
+        'aria-label': t(tab.label),
+        html: `<span class="lib-tab-name">${escapeHtml(t(tab.label))}</span><span class="lib-tab-name sel" aria-hidden="true">${escapeHtml(t(tab.label))}</span>`,
+        onclick: () => {
+          this.setZone('tabs', i, true, 'mouse');
+          this.setTab(TABS[i].key);
+        },
+        onmouseenter: () => mouseActive() && this.setZone('tabs', i, true, 'mouse'),
+      })
+    );
+    this.tabNav = new FocusList(this.tabEls);
+
+    this.filterBtn = h('button', {
+      class: 'lib-filter fx',
+      title: 'Sort and filter',
+      html: icon('sort'),
+      onclick: () => {
+        this.setZone('filter', null, true);
+        this.openFilterMenu();
+      },
+      onmouseenter: () => mouseActive() && this.setZone('filter', null, true),
+    });
+
+    this.grid = h('div', { class: 'lib-grid' });
+    // Over the covers, as on the PS5: how many, and the order.
+    this.countAll = h('span', { class: 'lc-all' });
+    this.countSort = h('span', { class: 'lc-sort' });
+    this.countEl = h('div', { class: 'lib-count' }, this.countAll, this.countSort);
+    this.gridWrap = h('div', { class: 'lib-grid-wrap' }, this.grid);
+    this.empty = h('div', { class: 'lib-empty' });
+    this.gridWrap.addEventListener(
+      'wheel',
+      (e) => {
+        const now = performance.now();
+        if (now - (this.lastWheel || 0) < 90) return;
+        this.lastWheel = now;
+        this.setZone('grid', null, true);
+        this.moveGrid(e.deltaY > 0 ? COLS : -COLS, true);
+      },
+      { passive: true }
+    );
+
+    this.el = h(
+      'section',
+      { class: 'view lib-view' },
+      h(
+        'header',
+        { class: 'lib-header' },
+        h('div', { class: 'lib-badge', html: icon('psLibrary') }),
+        h('div', { class: 'lib-title', text: t('Game Library') })
+      ),
+      h('nav', { class: 'lib-tabs' }, ...this.tabEls),
+      this.filterBtn,
+      this.gridWrap,
+      this.empty
+    );
+  }
+
+  /* ---------------------------------------------------------------- */
+
+  /** The covers a tab shows (with the filters that are set), in order. */
+  list(tab = this.tab) {
+    const localGames = state.games.filter((g) => g.source !== 'playstation');
+    let list;
+    if (tab === 'favorites') list = localGames.filter((g) => g.favorite);
+    else if (tab === 'hidden') list = state.games.filter((g) => g.hidden);
+    else list = localGames.filter((g) => (g.category || 'game') === tab);
+    if (this.installFilter !== 'all') list = list.filter((g) => isInstalled(g) === (this.installFilter === 'installed'));
+    if (this.source !== 'all') {
+      list = list.filter((g) => {
+        const src = sourceLabel(g);
+        if (this.source === 'steam') return src === 'STEAM';
+        if (this.source === 'epic') return src === 'EPIC';
+        if (this.source === 'xbox') return src === 'XBOX';
+        if (this.source === 'ubisoft') return src === 'UBISOFT';
+        if (this.source === 'switch') return src === 'SWITCH';
+        if (this.source === 'switch2') return src === 'SWITCH 2';
+        return src === 'PC';
+      });
+    }
+    return sortGames(list, this.sort);
+  }
+
+  render(keep = false) {
+    clearTimeout(this.artworkTimer);
+    const prevId = keep && this.games[this.gridIndex] ? this.games[this.gridIndex].id : null;
+    const list = this.list();
+    const sig = `${this.tab}|${this.sort}|${this.source}|${this.installFilter}|${state.settings.tileStyle}|` + list.map((g) => `${g.id}:${g.artVersion}:${g.name}:${g.favorite}:${isRunning(g)}:${isInstalled(g)}`).join(',');
+    if (keep && sig === this.renderSig) return;
+    this.renderSig = sig;
+    this.games = list;
+
+    this.tabEls.forEach((el, i) => {
+      el.classList.toggle('active', TABS[i].key === this.tab);
+      if (TABS[i].key === 'hidden') el.style.display = state.games.some((g) => g.hidden) || this.tab === 'hidden' ? '' : 'none';
+    });
+    this.filterBtn.classList.toggle('filtered', this.source !== 'all' || this.installFilter !== 'all');
+
+    this.tileEls = this.games.map((g, i) =>
+      h(
+        'button',
+        {
+          class: `lib-tile fx${isInstalled(g) ? '' : ' not-installed'}`,
+          style: { '--i': Math.min(i, 20) },
+          onclick: () => {
+            this.setZone('grid', null, true);
+            this.gridNav.set(i);
+            this.openGame(g);
+          },
+          onmouseenter: () => {
+            if (mouseActive()) {
+              this.setZone('grid', null, true);
+              this.gridNav.set(i);
+            }
+          },
+        },
+        h(
+          'div',
+          { class: 'lt-art' },
+          tileArt(g),
+          h(
+            'div',
+            { class: 'lt-info' },
+            h('span', { class: 'lt-badge', text: sourceLabel(g) }),
+            h('span', { class: 'lt-name', text: g.name })
+          ),
+          g.favorite ? h('div', { class: 'lt-fav', html: icon('starFill') }) : null,
+          isInstalled(g) ? null : h('div', { class: 'lt-cloud', title: t('Not installed'), html: icon('download') }),
+          isRunning(g) ? h('div', { class: 'tile-running' }) : null,
+          g.steamAppId || g.source === 'epic' ? tileDownload(g) : null
+        )
+      )
+    );
+    this.countAll.textContent = t('All: {n}', { n: this.games.length });
+    this.countSort.textContent = t('Sort by: {sort}', { sort: t(this.sortLabel()) });
+    this.countEl.style.display = this.games.length ? '' : 'none';
+    this.grid.replaceChildren(this.countEl, ...this.tileEls);
+    if (!keep) {
+      this.grid.classList.remove('stagger');
+      void this.grid.offsetWidth;
+      this.grid.classList.add('stagger');
+    }
+
+    const n = this.games.length;
+    let idx = prevId ? this.games.findIndex((g) => g.id === prevId) : 0;
+    if (idx < 0) idx = clamp(this.gridIndex || 0, 0, Math.max(0, n - 1));
+    this.gridNav = new FocusList(this.tileEls, { index: idx, onChange: () => this.scrollToFocus() });
+    if (!n && this.zone === 'grid') {
+      // Nothing to focus in it: the tab row has the focus, but quietly (no ring,
+      // L1 / R1 still switch), as after switching with them.
+      this.zone = 'tabs';
+      this.tabsRing = false;
+      this.tabsByPad = false;
+    }
+
+    this.empty.style.display = n ? 'none' : '';
+    this.empty.innerHTML = n
+      ? ''
+      : `<div class="le-icon">${icon(this.tab === 'favorites' ? 'star' : this.tab === 'media' ? 'music' : 'library')}</div>
+         <div class="le-title">${escapeHtml(t(
+           this.tab === 'favorites' ? 'No favorites yet' : this.tab === 'media' ? 'No media apps' : this.tab === 'hidden' ? 'Nothing hidden' : this.source !== 'all' ? 'No games from this source' : 'Your library is empty'
+         ))}</div>
+         <div class="le-text">${escapeHtml(t(
+           this.tab === 'favorites'
+             ? 'Press Favorite on any game to pin it here.'
+             : this.tab === 'media'
+               ? 'Use Options › Move to Media on any entry.'
+             : window.browserCapabilities
+               ? state.games.some((g) => g.source === 'playstation')
+                 ? 'Purchased games appear in a row on Home, to the left of Game Library.'
+                 : 'Choose a game from PlayStation Store to add it to Home.'
+               : 'Add a folder of game shortcuts or scan Steam and Epic Games.'
+         ))}</div>`;
+    this.scrollToFocus(true);
+    this.applyZone();
+  }
+
+  get gridIndex() {
+    return this.gridNav ? this.gridNav.index : 0;
+  }
+
+  scrollToFocus(instant = false) {
+    const el = this.gridNav && this.gridNav.current;
+    if (!el) {
+      this.grid.style.transform = '';
+      return;
+    }
+    // Keep the focused row as the second visible row once we scroll past the
+    // first (the count over the covers goes first).
+    const row = Math.floor(this.gridNav.index / COLS);
+    const rowH = el.offsetHeight + parseFloat(getComputedStyle(this.grid).rowGap || 0);
+    const offset = row > 0 ? this.tileEls[(row - 1) * COLS].offsetTop - this.countEl.offsetTop : 0;
+    // Avoid eagerly starting downloads for every row passed during rapid input.
+    clearTimeout(this.artworkTimer);
+    if (instant) this.loadArtworkNearRow(row, rowH);
+    else this.artworkTimer = setTimeout(() => {
+      if (this.active) this.loadArtworkNearRow(row, rowH);
+    }, 140);
+    if (instant) this.grid.style.transition = 'none';
+    this.grid.style.transform = `translateY(${-offset}px)`;
+    this.el.classList.toggle('grid-scrolled', offset > 0);
+    if (instant) {
+      void this.grid.offsetWidth;
+      this.grid.style.transition = '';
+    }
+  }
+
+  loadArtworkNearRow(row, rowH) {
+    if (rowH <= 0) return;
+    // The grid scrolls via transforms, not native scrolling. Start requests for
+    // its destination explicitly so lazy images cannot wait for a hover/repaint.
+    // Include one row on either side, without eagerly loading the whole library.
+    const firstVisible = Math.max(0, row - 1);
+    const visibleRows = Math.max(1, Math.ceil(this.gridWrap.clientHeight / rowH));
+    const start = Math.max(0, firstVisible - 1) * COLS;
+    const end = Math.min(this.tileEls.length, (firstVisible + visibleRows + 1) * COLS);
+    for (let i = start; i < end; i++) {
+      for (const image of this.tileEls[i].querySelectorAll('img[loading="lazy"]')) {
+        image.loading = 'eager';
+      }
+    }
+  }
+
+  /** sound: 'tab' (L1 / R1, a click, as Home's Games / Media), or null when the caller already played one. */
+  setTab(key, sound = 'tab') {
+    if (key === this.tab) return;
+    this.tab = key;
+    if (sound) sfx[sound]();
+    this.gridNav = null;
+    this.render();
+  }
+
+  /**
+   * how: 'pad' (moved there with the controller or keys: the ring, and L1 / R1
+   * leave the tab row alone), 'mouse' (pointed at: the ring only) or 'auto'.
+   */
+  setZone(zone, index = null, silent = false, how = 'pad') {
+    this.tabsRing = zone === 'tabs' && how !== 'auto';
+    this.tabsByPad = zone === 'tabs' && how === 'pad';
+    if (zone === 'grid' && !this.games.length) return;
+    const changed = zone !== this.zone;
+    this.zone = zone;
+    if (index !== null && zone === 'tabs') this.tabNav.set(index, { silent: true });
+    if (changed && !silent) sfx.move();
+    this.applyZone();
+  }
+
+  applyZone() {
+    this.tabNav.blur();
+    this.filterBtn.classList.remove('focused');
+    this.gridNav && this.gridNav.blur();
+    if (this.zone === 'tabs') this.tabsRing && this.tabNav.refocus();
+    else if (this.zone === 'filter') this.filterBtn.classList.add('focused');
+    else if (this.gridNav) this.gridNav.refocus();
+  }
+
+  visibleTabIndex(d) {
+    let i = this.tabNav.index;
+    do {
+      i += d;
+    } while (i >= 0 && i < this.tabEls.length && this.tabEls[i].style.display === 'none');
+    return i;
+  }
+
+  focusActiveTab() {
+    this.tabNav.set(
+      TABS.findIndex((t) => t.key === this.tab),
+      { silent: true }
+    );
+    this.setZone('tabs');
+  }
+
+  moveGrid(delta, fromWheel = false) {
+    const n = this.games.length;
+    const i = this.gridIndex;
+    let ni = i + delta;
+    if (delta === -1 && i % COLS === 0) {
+      if (!fromWheel) this.setZone('filter');
+      return;
+    }
+    if (Math.abs(delta) === 1 && Math.floor(ni / COLS) !== Math.floor(i / COLS)) ni = -1;
+    if (delta > 1 && ni >= n && Math.floor(i / COLS) < Math.floor((n - 1) / COLS)) ni = n - 1;
+    if (ni < 0 || ni >= n) {
+      if (delta === -COLS && !fromWheel) {
+        this.focusActiveTab();
+        return;
+      }
+      if (!fromWheel) {
+        sfx.bump();
+        rumble(0.3, 40, { ui: true });
+        bump(this.gridNav.current, delta === 1 ? 'right' : delta === -1 ? 'left' : delta > 0 ? 'down' : 'up');
+      }
+      return;
+    }
+    this.gridNav.set(ni);
+    sfx.move();
+  }
+
+  openGame(g) {
+    sfx.select();
+    this.router.open('hub', { id: g.id });
+  }
+
+  async openFilterMenu() {
+    sfx.select();
+    // The PS5's panel beside the button: Sort by, then Filters (the Media Gallery has the same).
+    await filterPanel({
+      anchor: this.filterBtn,
+      rows: () => [
+        {
+          type: 'value',
+          label: 'Sort by',
+          value: () => SORTS.find((s) => s.value === this.sort).label,
+          run: async (el) => {
+            const choice = await optionsMenu({ anchor: el, index: SORTS.findIndex((s) => s.value === this.sort), items: SORTS.map((s) => ({ ...s, checked: s.value === this.sort })) });
+            if (choice && choice.value !== this.sort) {
+              this.sort = choice.value;
+              this.render();
+              await setSetting('librarySort', this.sort);
+            }
+          },
+        },
+        { type: 'divider' },
+        { type: 'header', label: 'Filters' },
+        {
+          type: 'value',
+          label: 'Source',
+          value: () => (this.source === 'all' ? '' : SOURCES.find((s) => s.value === this.source).label),
+          run: async (el) => {
+            const choice = await optionsMenu({ anchor: el, index: SOURCES.findIndex((s) => s.value === this.source), items: SOURCES.map((s) => ({ ...s, checked: s.value === this.source })) });
+            if (choice && choice.value !== this.source) {
+              this.source = choice.value;
+              this.render();
+            }
+          },
+        },
+        {
+          type: 'value',
+          label: 'Installed',
+          value: () => (this.installFilter === 'all' ? '' : INSTALL_FILTERS.find((f) => f.value === this.installFilter).label),
+          run: async (el) => {
+            const choice = await optionsMenu({ anchor: el, index: INSTALL_FILTERS.findIndex((f) => f.value === this.installFilter), items: INSTALL_FILTERS.map((f) => ({ ...f, checked: f.value === this.installFilter })) });
+            if (choice && choice.value !== this.installFilter) {
+              this.installFilter = choice.value;
+              this.render();
+            }
+          },
+        },
+        {
+          type: 'button',
+          label: 'Reset Filters',
+          disabled: () => this.source === 'all' && this.installFilter === 'all',
+          run: () => {
+            this.source = 'all';
+            this.installFilter = 'all';
+            this.render();
+          },
+        },
+        { type: 'divider' },
+        { type: 'value', label: 'Add Games', run: (el, close) => addGamesMenu(el, close) },
+      ],
+    });
+  }
+
+  handle(action) {
+    // L1 / R1 switch tabs from the content, not while the tab row itself has the focus (PS5).
+    if ((action === 'l1' || action === 'r1') && this.zone === 'tabs' && this.tabsByPad) return true;
+    if (action === 'l1' || action === 'r1') {
+      const ni = this.visibleTabIndex(action === 'l1' ? -1 : 1);
+      if (ni >= 0 && ni < this.tabEls.length) {
+        this.tabNav.set(ni, { silent: true });
+        this.setTab(TABS[ni].key);
+        // Left quietly on the tab row by an empty tab: back to the covers once there are some.
+        if (this.zone === 'tabs' && !this.tabsRing && this.games.length) this.setZone('grid', null, true, 'auto');
+      } else sfx.bump();
+      return true;
+    }
+    if (this.zone === 'tabs') {
+      // On the tab row without its ring (after L1 / R1 to an empty tab): moving along it shows it.
+      if ((action === 'left' || action === 'right') && !this.tabsRing) {
+        this.tabsRing = this.tabsByPad = true;
+        this.tabNav.refocus();
+      }
+      if (action === 'left' || action === 'right') {
+        const ni = this.visibleTabIndex(action === 'left' ? -1 : 1);
+        if (ni >= 0 && ni < this.tabEls.length) {
+          this.tabNav.set(ni);
+          sfx.move();
+          this.setTab(TABS[ni].key, null);
+        } else sfx.bump();
+      } else if (action === 'confirm') this.setTab(TABS[this.tabNav.index].key);
+      else if (action === 'down') {
+        if (this.games.length) this.setZone('grid');
+        else this.setZone('filter');
+      } else if (action === 'up') {
+        // Up from the tabs: back to Home's tile, as the way in, backwards.
+        if (this.entryFrom && this.router.stack[this.router.stack.length - 2] === 'home') this.exitToHome();
+        else sfx.bump();
+      }
+      else return false;
+      return true;
+    }
+    if (this.zone === 'filter') {
+      if (action === 'confirm') this.openFilterMenu();
+      else if (action === 'right') {
+        if (this.games.length) {
+          // Return to the first cover of the row that is in view.
+          const row = Math.floor(this.gridIndex / COLS);
+          this.gridNav.set(Math.min(row * COLS, this.games.length - 1), { silent: true });
+          this.setZone('grid');
+        } else sfx.bump();
+      } else if (action === 'up') this.focusActiveTab();
+      else if (action === 'left' || action === 'down') sfx.bump();
+      else return false;
+      return true;
+    }
+    const g = this.games[this.gridIndex];
+    switch (action) {
+      case 'left':
+        this.moveGrid(-1);
+        return true;
+      case 'right':
+        this.moveGrid(1);
+        return true;
+      case 'up':
+        this.moveGrid(-COLS);
+        return true;
+      case 'down':
+        this.moveGrid(COLS);
+        return true;
+      case 'confirm':
+        if (g) this.openGame(g);
+        return true;
+      case 'x':
+        if (g) launchGame(g, { from: this.gridNav.current });
+        return true;
+      case 'y':
+        if (g) {
+          sfx.toggle();
+          api.updateGame(g.id, { favorite: !g.favorite });
+        }
+        return true;
+      case 'options':
+        if (g) gameOptions(g, this.gridNav.current);
+        return true;
+    }
+    return false;
+  }
+
+  sortLabel() {
+    return (SORTS.find((s) => s.value === this.sort) || SORTS[0]).label;
+  }
+
+  /** What Home shows under its Game Library tile: this view's first covers, as it will open. */
+  preview(n = 10) {
+    return { games: this.list('game').slice(0, n), total: this.list('game').length, sort: this.sortLabel() };
+  }
+
+  /**
+   * Coming from Home's Game Library tile (PS5, measured from a video): no
+   * screen change; the covers under the tile slide up into place (0.22 s),
+   * the tile's mark shrinks into the corner badge and its name follows, the
+   * sort button comes in, and the tabs last (0.38 s on).
+   */
+  playEntry(from) {
+    this.entryFrom = from;
+    const el = this.el;
+    const ease = 'cubic-bezier(0.25, 0.7, 0.3, 1)';
+    this.grid.classList.remove('stagger');
+    const fly = (node, rect, { scale = true } = {}) => {
+      if (!node || !rect || !rect.width) return;
+      const r = node.getBoundingClientRect();
+      if (!r.width) return;
+      const s = scale ? rect.width / r.width : 1;
+      const dx = rect.left + rect.width / 2 - (r.left + r.width / 2);
+      const dy = rect.top + rect.height / 2 - (r.top + r.height / 2);
+      node.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s})` }, { transform: 'none' }], { duration: 220, easing: ease });
+    };
+    fly(el.querySelector('.lib-badge'), from.tile);
+    fly(el.querySelector('.lib-title'), from.title, { scale: false });
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
+    this.gridWrap.animate([{ transform: `translateY(${11.2 * rem}px)` }, { transform: 'none' }], { duration: 220, easing: ease });
+    this.filterBtn.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, delay: 60, easing: 'linear', fill: 'backwards' });
+    el.querySelector('.lib-tabs').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 380, easing: 'linear', fill: 'backwards' });
+    clearTimeout(this.entryTimer);
+    // (With it the usual screen change goes too: it would start over now.)
+    this.entryTimer = setTimeout(() => el.classList.remove('from-home', 'anim-in'), 650);
+  }
+
+  /**
+   * Back to Home's Game Library tile (Up from the tabs): the way in, backwards.
+   * The covers slide down to where Home previews them, the badge and name go
+   * back to the tile and its name, the tabs and sort button fade; then Home
+   * takes over in place (its preview is where the covers are).
+   */
+  exitToHome() {
+    if (this.exiting) return;
+    this.exiting = true;
+    sfx.move();
+    const from = this.entryFrom;
+    const ease = 'cubic-bezier(0.25, 0.7, 0.3, 1)';
+    const ms = 220;
+    // The covers from the top, as Home shows them.
+    if (this.gridNav) this.gridNav.set(0, { silent: true });
+    this.applyZone();
+    this.grid.style.transition = 'none';
+    this.grid.style.transform = '';
+    void this.grid.offsetHeight;
+    this.grid.style.transition = '';
+    const anims = [];
+    const fly = (node, rect, { scale = true } = {}) => {
+      if (!node || !rect || !rect.width) return;
+      const r = node.getBoundingClientRect();
+      if (!r.width) return;
+      const s = scale ? rect.width / r.width : 1;
+      const dx = rect.left + rect.width / 2 - (r.left + r.width / 2);
+      const dy = rect.top + rect.height / 2 - (r.top + r.height / 2);
+      anims.push(node.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${s})` }], { duration: ms, easing: ease, fill: 'forwards' }));
+    };
+    fly(this.el.querySelector('.lib-badge'), from.tile);
+    fly(this.el.querySelector('.lib-title'), from.title, { scale: false });
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 10;
+    anims.push(this.gridWrap.animate([{ transform: 'none' }, { transform: `translateY(${11.2 * rem}px)` }], { duration: ms, easing: ease, fill: 'forwards' }));
+    for (const node of [this.filterBtn, this.el.querySelector('.lib-tabs')]) anims.push(node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 100, easing: 'linear', fill: 'forwards' }));
+    setTimeout(() => {
+      this.router.back({ morph: true, fromLibrary: true });
+      setTimeout(() => {
+        anims.forEach((a) => a.cancel());
+        this.exiting = false;
+      }, 200);
+    }, ms);
+  }
+
+  show(params = {}, dir) {
+    // From Home's tile: no screen change (see playEntry); set before anything measures.
+    if (params.fromHome) this.el.classList.add('from-home');
+    // Opened some other way: Up from the tabs has no tile to go back to.
+    else if (dir !== 'back' && dir !== 'same') this.entryFrom = null;
+    this.active = true;
+    const keep = dir === 'back' || !!params.keep;
+    if (params.tab && params.tab !== this.tab) this.tab = params.tab;
+    if (params.sort) this.sort = params.sort;
+    if (!keep || params.tab) {
+      this.tabNav.set(TABS.findIndex((tab) => tab.key === this.tab), { silent: true });
+    }
+    if (!keep) {
+      this.zone = 'grid';
+      this.gridNav = null;
+    }
+    this.render(keep);
+    if (params.fromHome) this.playEntry(params.fromHome);
+  }
+
+  hide() {
+    clearTimeout(this.artworkTimer);
+    this.active = false;
+  }
+}

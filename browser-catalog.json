@@ -1,0 +1,59 @@
+[
+  {
+    "id": "browser-grand-theft-auto-v",
+    "name": "Grand Theft Auto V",
+    "platform": "ps5",
+    "meta": {
+      "title": "Grand Theft Auto V",
+      "developer": "Rockstar North",
+      "publisher": "Rockstar Games",
+      "released": "2013-09-17",
+      "description": "Michael, Franklin and Trevor pull heists and chase trouble across Los Santos and Blaine County. This browser version runs through FivePlay."
+    },
+    "art": {
+      "hero": "hero.jpg",
+      "grid": "cover-v4.jpg",
+      "logo": "logo-v2.png",
+      "capsule": "cover-v4.jpg",
+      "banner": "hero.jpg"
+    }
+  },
+  {
+    "id": "browser-minecraft",
+    "name": "Minecraft",
+    "platform": "ps5",
+    "meta": {
+      "title": "Minecraft",
+      "developer": "Mojang Studios",
+      "publisher": "Mojang Studios",
+      "released": "2011-11-18",
+      "description": "Build, mine and explore a block world. This browser version is Minecraft Classic from Minecraft.net."
+    },
+    "art": {
+      "hero": "hero-v2.jpg",
+      "grid": "cover-v4.jpg",
+      "logo": "logo-v2.png",
+      "capsule": "cover-v4.jpg",
+      "banner": "hero-v2.jpg"
+    }
+  },
+  {
+    "id": "browser-red-dead-redemption",
+    "name": "Red Dead Redemption",
+    "platform": "ps5",
+    "meta": {
+      "title": "Red Dead Redemption",
+      "developer": "Rockstar San Diego",
+      "publisher": "Rockstar Games",
+      "released": "2010-05-18",
+      "description": "John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab."
+    },
+    "art": {
+      "hero": "hero.jpg",
+      "grid": "cover.jpg",
+      "logo": "logo.png",
+      "capsule": "cover.jpg",
+      "banner": "hero.jpg"
+    }
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "name": "PS5 Game Launcher",
+  "short_name": "PS5 Launcher",
+  "description": "A PS5-style game library and Store interface.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101a48",
+  "theme_color": "#101a48",
+  "icons": [
+    { "src": "./ps5-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./ps5-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,10 +1,10 @@
 services:
   - type: web
-    name: gamesimu-ps5-interface
+    name: ps5-interface
     runtime: node
     plan: free
-    buildCommand: node --check server.mjs
-    startCommand: node server.mjs
+    buildCommand: npm run check
+    startCommand: npm start
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION

@@ -1,6 +1,6 @@
 // Local browser-game host. The existing simulation is mounted unchanged.
 // Only this fixed browser-game route is launchable; no native transport.
-import { externalAction, setGamepadPolling } from './input.js';
+import { externalAction, setGamepadPolling, setGamepadActionsSuppressed } from './input.js';
 import { state } from './state.js';
 import { attachValidationGate } from './game-validation.js';
 
@@ -113,10 +113,9 @@ function sync(){
 function show(){
   active=true;frame.hidden=false;frame.style.opacity='1';frame.style.pointerEvents='auto';
   if(guideButton)guideButton.hidden=!games[id]?.external;
-  // Release the host's gamepad polling to the game: the game reads the
-  // controller through the browser Gamepad API itself, and the host must not
-  // steal its presses while it has focus. Restore when the game closes.
-  if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(false);
+  // Keep the host reading the controller (so the browser activates it) but do
+  // not let it act on the presses; translate them into the game instead.
+  if(!(state.passthrough&&state.passthrough.enabled))setGamepadActionsSuppressed(true);
   startGamepadTranslator();
   showBrandCover();
   sync();focusState();
@@ -131,8 +130,8 @@ function hide({back=true}={}){
   if(validationGate?.frozen){closeBrowserGame(id,{back});return;}
   active=false;if(guideButton)guideButton.hidden=true;if(brandCover)brandCover.hidden=true;
   stopGamepadTranslator();
-  // Hand gamepad polling back to the host now that the game is gone.
-  if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(true);
+  // Hand gamepad control back to the host now that the game is gone.
+  if(!(state.passthrough&&state.passthrough.enabled))setGamepadActionsSuppressed(false);
   hideGamepadHint();
   sync();frame.hidden=true;frame.style.opacity='0';frame.style.pointerEvents='none';focusState();
   if(back&&history.state?.browserGame===id)history.back();
@@ -355,9 +354,9 @@ function dispatchKeyEvent(type, code) {
   if (!frame?.contentWindow) return;
   const key = keyNameFromCode(code);
   const keyCode = keyCodeFromCode(code);
-  try {
-    frame.contentWindow.dispatchEvent(new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
-  } catch {}
+  try { frame.contentWindow.postMessage({ source: 'gamesimu-gamepad', type, code, key, keyCode }, '*'); } catch {}
+  // Same-origin (local mirror) frames can also receive the event directly.
+  try { frame.contentWindow.dispatchEvent(new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true })); } catch {}
 }
 function translateGamepadFrame() {
   if (!active || !frame) { translatorRaf = 0; return; }
@@ -387,9 +386,8 @@ function translateGamepadFrame() {
     const mx = Math.round((rx || 0) * 14);
     const my = Math.round((ry || 0) * 14);
     if (mx || my) {
-      try {
-        frame.contentWindow.dispatchEvent(new MouseEvent('mousemove', { movementX: mx, movementY: my, bubbles: true, cancelable: true }));
-      } catch {}
+      try { frame.contentWindow.postMessage({ source: 'gamesimu-gamepad', type: 'mousemove', movementX: mx, movementY: my }, '*'); } catch {}
+      try { frame.contentWindow.dispatchEvent(new MouseEvent('mousemove', { movementX: mx, movementY: my, bubbles: true, cancelable: true })); } catch {}
     }
   }
   for (const k of desired) {

@@ -256,10 +256,17 @@ function kindOf(pad) {
 const prevButtons = new Map(); // pad index -> Set(actions)
 
 let pollPads = true;
+let suppressGamepadActions = false;
 
 /** The overlay window gets controller input from the native helper instead. */
 export function setGamepadPolling(on) {
   pollPads = !!on;
+}
+
+/** While a browser game is open, keep reading controllers (so the browser
+ *  activates them) but do not let the launcher act on their presses. */
+export function setGamepadActionsSuppressed(on) {
+  suppressGamepadActions = !!on;
 }
 
 let probe = null;
@@ -378,6 +385,11 @@ function poll(now) {
     return;
   }
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  if (suppressGamepadActions) {
+    for (const pad of pads) if (pad && pad.connected) prevButtons.set(pad.index, currentPressed(pad));
+    pollAgain(document.hasFocus());
+    return;
+  }
   // Chromium keeps reporting the controller to background windows. The launcher
   // must ignore it while a game (or the overlay) has focus — and a button that
   // is still held when we get focus back must not count as a new press.

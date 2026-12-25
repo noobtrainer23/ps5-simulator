@@ -121,6 +121,7 @@ function show(){
   showBrandCover();
   sync();focusState();
   if(games[id]?.external){focusGameFrame();requestAnimationFrame(focusGameFrame);}
+  showGamepadHint();
   if(history.state?.browserGame!==id)history.pushState({browserGame:id},'');
 }
 function hide({back=true}={}){
@@ -132,8 +133,24 @@ function hide({back=true}={}){
   stopGamepadTranslator();
   // Hand gamepad polling back to the host now that the game is gone.
   if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(true);
+  hideGamepadHint();
   sync();frame.hidden=true;frame.style.opacity='0';frame.style.pointerEvents='none';focusState();
   if(back&&history.state?.browserGame===id)history.back();
+}
+
+function showGamepadHint(){
+  hideGamepadHint();
+  const el=document.createElement('div');
+  el.id='browser-gamepad-hint';
+  el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:999;background:rgba(0,0,0,.75);color:#fff;padding:10px 16px;border-radius:8px;font:14px/1.4 system-ui,sans-serif;max-width:90vw;text-align:center;pointer-events:auto;cursor:pointer;';
+  el.textContent='Kontrolcü için: oyun alanına bir kez tıklayın, sonra kontrolcüde bir tuşa basın. (Kapatmak için tıklayın)';
+  el.addEventListener('click',hideGamepadHint);
+  document.body.appendChild(el);
+  setTimeout(hideGamepadHint,9000);
+}
+function hideGamepadHint(){
+  const el=document.getElementById('browser-gamepad-hint');
+  if(el)el.remove();
 }
 
 export function attachBrowserGames(r,q){
@@ -311,6 +328,7 @@ export function closeBrowserGame(gameId,{back=true}={}){
   let engine=null;try{engine=frame?.contentWindow?.simulation;}catch{}
   try{engine?.input?.destroy?.();if(engine?.destroy&&engine.destroy!==engine.input?.destroy)engine.destroy();}finally{
     try{frame?.contentWindow?.GameSimuMedia?.dispose();}catch{}
+    hideGamepadHint();
     for(const el of media)el.pause();frame?.remove();frame=null;media=[];resumeMedia=[];
     if(guideButton)guideButton.hidden=true;
   }

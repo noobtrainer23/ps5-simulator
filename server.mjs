@@ -296,7 +296,8 @@ const MINECRAFT_INJECT = `<style>[class^="menu-row-"],[class^="creditsButton-"],
   + `root.querySelectorAll('[class^="menu-row-"],[class^="creditsButton-"],[class^="bottom-info-"]').forEach(n=>n.style.setProperty('display','none','important'));`
   + `root.querySelectorAll('button,a').forEach(n=>{if(/^(GitHub|Discord|Official Discord|TG)$/i.test(n.textContent.trim())){const row=n.closest('[class^="menu-row-"]');(row||n).style.setProperty('display','none','important');}});};`
   + `new MutationObserver(hide).observe(document.documentElement,{childList:true,subtree:true});`
-  + `document.addEventListener('DOMContentLoaded',hide);hide();})();<\/script>`;
+  + `document.addEventListener('DOMContentLoaded',hide);hide();})();<\/script>`
+  + `<script>(function(){if(window.__gamesimuGamepad)return;window.__gamesimuGamepad=true;var pressed=new Set();var keyName={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',Space:' ',Escape:'Escape',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',KeyE:'e',KeyF:'f',ShiftLeft:'Shift',Tab:'Tab'};var keyCode={KeyW:87,KeyA:65,KeyS:83,KeyD:68,Space:32,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,KeyE:69,KeyF:70,ShiftLeft:16,Tab:9};function dispatch(type,code){var key=keyName[code]||code;var kc=keyCode[code]||0;try{window.dispatchEvent(new KeyboardEvent(type,{key:key,code:code,keyCode:kc,which:kc,bubbles:true,cancelable:true}));}catch(e){}try{document.dispatchEvent(new KeyboardEvent(type,{key:key,code:code,keyCode:kc,which:kc,bubbles:true,cancelable:true}));}catch(e){}}window.addEventListener('message',function(e){var d=e.data;if(!d||d.source!=='gamesimu-gamepad')return;if(d.type==='mousemove'){try{window.dispatchEvent(new MouseEvent('mousemove',{movementX:d.movementX||0,movementY:d.movementY||0,bubbles:true,cancelable:true}));}catch(e){}return;}if(d.type==='keydown'||d.type==='keyup'){if(d.type==='keydown'){if(!pressed.has(d.code)){pressed.add(d.code);dispatch('keydown',d.code);}}else{if(pressed.has(d.code)){pressed.delete(d.code);dispatch('keyup',d.code);}}}});})();<\/script>`;
 
 function proxyMinecraft(req, res) {
   // The game's own logo is replaced by the official Minecraft wordmark.
@@ -418,7 +419,8 @@ const RDR_INJECT = `<style id="ps5-rdr-inject">#overlay,#boot,#busy-note,#stats,
   + `if(window.Module&&Module.running&&!ready&&!document.getElementById('boot')){ready=true;send({type:'ready'});clearInterval(timer);return;}`
   + `const now=Date.now();if(now-lastMsg>700){lastMsg=now;const p=pct();if(p!==lastPct){lastPct=p;send({type:'progress',percent:p});}`
   + `const lt=document.getElementById('loading-text');const to=document.querySelector('#toasts .toast');const st=((lt&&lt.textContent)||(to&&to.textContent)||'').trim();if(st&&st!==lastStatus){lastStatus=st;send({type:'status',text:st});}}`
-  + `},400);})();<\/script>`;
+  + `},400);})();<\/script>`
+  + `<script>(function(){if(window.__gamesimuGamepad)return;window.__gamesimuGamepad=true;var pressed=new Set();var keyName={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',Space:' ',Escape:'Escape',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',KeyE:'e',KeyF:'f',ShiftLeft:'Shift',Tab:'Tab'};var keyCode={KeyW:87,KeyA:65,KeyS:83,KeyD:68,Space:32,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,KeyE:69,KeyF:70,ShiftLeft:16,Tab:9};function dispatch(type,code){var key=keyName[code]||code;var kc=keyCode[code]||0;try{window.dispatchEvent(new KeyboardEvent(type,{key:key,code:code,keyCode:kc,which:kc,bubbles:true,cancelable:true}));}catch(e){}try{document.dispatchEvent(new KeyboardEvent(type,{key:key,code:code,keyCode:kc,which:kc,bubbles:true,cancelable:true}));}catch(e){}}window.addEventListener('message',function(e){var d=e.data;if(!d||d.source!=='gamesimu-gamepad')return;if(d.type==='mousemove'){try{window.dispatchEvent(new MouseEvent('mousemove',{movementX:d.movementX||0,movementY:d.movementY||0,bubbles:true,cancelable:true}));}catch(e){}return;}if(d.type==='keydown'||d.type==='keyup'){if(d.type==='keydown'){if(!pressed.has(d.code)){pressed.add(d.code);dispatch('keydown',d.code);}}else{if(pressed.has(d.code)){pressed.delete(d.code);dispatch('keyup',d.code);}}}});})();<\/script>`;
 function proxyRdr(req, res) {
   let requested;
   try { requested = new URL(req.url, 'http://rdr.localhost'); }
@@ -451,7 +453,7 @@ function proxyRdr(req, res) {
   // the worker copy gets the same evaluation hook as the page.
   const wantsEngineJs = req.method === 'GET' && requested.pathname === '/X_RDR/rdr.js' && !req.headers.range;
   const wantsText = wantsHtml || wantsEngineJs;
-  const headers = { ...req.headers, host: 'ps2.playtab.fun', origin: 'https://ps2.playtab.fun', referer: 'https://ps2.playtab.fun/X_RDR/' };
+  const headers = { ...req.headers, host: 'sto1.playtab.xyz', origin: 'https://sto1.playtab.xyz', referer: 'https://sto1.playtab.xyz/X_RDR/' };
   for (const key of ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'upgrade']) delete headers[key];
   // Ask for the uncompressed page/engine script so they can be rewritten here;
   // other files keep their upstream compression (the 24 MB engine arrives gzipped).
@@ -466,7 +468,7 @@ function proxyRdr(req, res) {
     headers['sec-fetch-mode'] = 'navigate';
     headers['sec-fetch-site'] = 'same-origin';
   }
-  const proxyReq = https.request({ hostname: 'ps2.playtab.fun', port: 443, path: requested.pathname + requested.search, method: req.method, headers }, (proxyRes) => {
+  const proxyReq = https.request({ hostname: 'sto1.playtab.xyz', port: 443, path: requested.pathname + requested.search, method: req.method, headers }, (proxyRes) => {
     const responseHeaders = { ...proxyRes.headers };
     for (const key of ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'x-frame-options', 'content-security-policy', 'content-security-policy-report-only', 'document-isolation-policy', 'cross-origin-resource-policy']) delete responseHeaders[key];
     responseHeaders['cross-origin-resource-policy'] = 'cross-origin';
@@ -475,8 +477,8 @@ function proxyRdr(req, res) {
     if (Array.isArray(responseHeaders['set-cookie'])) responseHeaders['set-cookie'] = responseHeaders['set-cookie'].map(cookie => cookie.replace(/;\s*Domain=[^;]+/gi, '').replace(/;\s*Secure/gi, ''));
     if (responseHeaders.location) {
       try {
-        const loc = new URL(responseHeaders.location, 'https://ps2.playtab.fun');
-        if (loc.hostname === 'ps2.playtab.fun') responseHeaders.location = `http://${req.headers.host}${loc.pathname}${loc.search}${loc.hash}`;
+        const loc = new URL(responseHeaders.location, 'https://sto1.playtab.xyz');
+        if (/playtab\.(fun|xyz|cc|org)$/i.test(loc.hostname)) responseHeaders.location = `http://${req.headers.host}${loc.pathname}${loc.search}${loc.hash}`;
       } catch {}
     }
     if (wantsHtml && String(responseHeaders['content-type'] || '').toLowerCase().includes('text/html')) {

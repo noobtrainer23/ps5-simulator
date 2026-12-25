@@ -19,7 +19,7 @@ const GTAV_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://fiveplay.local
 // eaglercraft.com/play). That site refuses framing, so this page loads the same
 // Bedrock client from a GitHub Pages copy, which allows framing. The client
 // needs cross-origin isolation and brings it with its own service worker.
-const MINECRAFT_URL='https://eaglercraftlaunchers.github.io/featherlauncher/clients/bedrock/';
+const MINECRAFT_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://mc.localhost:${location.port||80}/`:'https://eaglercraftlaunchers.github.io/featherlauncher/clients/bedrock/';
 // Red Dead Redemption runs in PlayTab's browser emulator (ps2.playtab.fun/X_RDR).
 // On a local server the same-port mirror keeps it cross-origin isolated, starts
 // the game directly and lets its service worker keep the disc data on the device.
@@ -226,7 +226,7 @@ export async function launchBrowserGame(gameId,emit){
   // The direct Minecraft pages send no COEP header. A credentialless frame
   // loads even though this page is cross-origin isolated; its storage is
   // ephemeral for the visit.
-  if(id==='browser-minecraft'&&/^https:\/\/(?:eaglercraftlaunchers\.github\.io|classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url))child.credentialless=true;
+  if(id==='browser-minecraft'&&(cfg.url.startsWith('http://mc.localhost')||cfg.url.startsWith('http://minecraft.localhost')||/^https:\/\/(?:eaglercraftlaunchers\.github\.io|classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url)))child.credentialless=true;
   child.style.opacity='0';child.style.pointerEvents='none';if(!cfg.external)child.style.opacity='0';frame=child;
   // FivePlay's GTA V launcher is a separate origin. Show it in the iframe and
   // let the page run its own loader; the host only provides the PS menu button.

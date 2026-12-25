@@ -386,17 +386,6 @@ export async function launchGame(game, { from = null } = {}) {
       : 'https://bigpicture.playtab.fun/playing/red-dead-redemption', '_blank', 'noopener');
     return;
   }
-  // The GTA VI card opens a fan-made demo, not Rockstar's game. Say so each
-  // time the demo starts.
-  if (game.id === 'browser-grand-theft-auto-vi') {
-    const ok = await confirmDialog({
-      title: 'Fan-made demo',
-      message: 'This is a fan-made GTA-style browser demo, not Rockstar’s Grand Theft Auto VI.',
-      confirmLabel: 'Start demo',
-      cancelLabel: 'Cancel',
-    });
-    if (!ok) return;
-  }
   // Owned on Steam but not on this PC: download it instead.
   if (!isInstalled(game)) return startInstall(game);
   if (state.running.has(game.id)) return continueGame(game, { from });

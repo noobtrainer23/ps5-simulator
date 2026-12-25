@@ -516,6 +516,45 @@ export function confirmDialog({ title, message = '', confirmLabel = 'OK', cancel
 }
 
 /* ------------------------------------------------------------------ */
+/* Notice (one button)                                                 */
+/* ------------------------------------------------------------------ */
+
+/** A plain message with one OK button (e.g. a game that is under maintenance). */
+export function noticeDialog({ title, message = '', okLabel = 'OK' }) {
+  return new Promise((resolve) => {
+    const btn = h('button', { class: 'dlg-btn fx', text: t(okLabel) });
+    const root = h(
+      'div',
+      { class: 'overlay dialog-overlay' },
+      h('div', { class: 'dialog' }, h('div', { class: 'dlg-title', text: t(title) }), message ? h('div', { class: 'dlg-msg', html: escapeHtml(t(message)).replace(/\n/g, '<br>') }) : null, h('div', { class: 'dlg-btns' }, btn))
+    );
+    btn.addEventListener('click', () => done());
+    const ctl = mountOverlay(
+      root,
+      (action) => {
+        if (action === 'confirm') {
+          done();
+          return true;
+        }
+        if (action === 'back') {
+          done(true);
+          return true;
+        }
+        return true;
+      },
+      { dimApp: true }
+    );
+    sfx.open();
+    function done(back = false) {
+      if (back) sfx.back();
+      else sfx.yes();
+      ctl.close();
+      resolve();
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Text entry                                                          */
 /* ------------------------------------------------------------------ */
 

@@ -89,14 +89,14 @@ The included render.yaml defines a Render Node web service. The server reads the
 
 ## Built-in Grand Theft Auto VI (fan demo)
 
-The Game Library also includes **Grand Theft Auto VI** with official GTA VI cover art, hero background and logo in `assets/library/browser-grand-theft-auto-vi/`. **Play** runs the same PS5 launch animation and then opens a bundled, fan-made GTA-style open-world demo in the game frame (`simulations/grand-theft-auto-vi/index.html?autostart=1`). The demo is a production build of the MIT-licensed [depixeled-chris/gta7](https://github.com/depixeled-chris/gta7). The game hub shows a **Fan-made demo** badge, **Play** starts the demo right away (no confirmation window), and the demo opens straight into the city with a **Fan-made browser demo — not the real game** toast for the first seconds plus an always-on **Fan-made demo · not Rockstar's game** label at the bottom. Without `autostart=1` the demo keeps its own splash and title menu. It is not Rockstar's game. Controls: WASD / arrows to drive, Space for the handbrake, F to enter or leave a car, Shift to sprint, R to reset the car, Esc to pause.
+The Game Library also includes **Grand Theft Auto VI** with official GTA VI cover art, hero background and logo in `assets/library/browser-grand-theft-auto-vi/`. It is marked **Under maintenance**: **Play** shows an "Under maintenance" message ("Grand Theft Auto VI is currently under maintenance. Please try again later.") and does not start anything. The bundled fan-made demo (`simulations/grand-theft-auto-vi/`, a production build of the MIT-licensed [depixeled-chris/gta7](https://github.com/depixeled-chris/gta7)) stays in the repository for later; it is not Rockstar's game. Controls when the demo is opened directly: WASD / arrows to drive, Space for the handbrake, F to enter or leave a car, Shift to sprint, R to reset the car, Esc to pause.
 
 ## Published static site (GitHub Pages)
 
 `https://noobtrainer23.github.io/ps5-simulator/` serves this folder as plain static files. `coi-serviceworker.js` adds COOP/COEP headers to the site's own responses so the page is cross-origin isolated; GTA V (FivePlay) can then use SharedArrayBuffer inside the game frame. In this static copy:
 
 - GTA V runs inside the page frame.
-- GTA VI runs the bundled fan-made demo inside the page frame.
+- GTA VI shows an "Under maintenance" message and does not launch.
 - Minecraft runs Mojang's Minecraft Classic (`https://classic.minecraft.net/`) inside the page frame, in a credentialless frame.
 - Red Dead Redemption's PlayTab page refuses framing (`frame-ancestors 'self'`), and static hosting cannot proxy it, so Play offers to open it in a new tab. The Node server (`server.mjs`) still mirrors it for the full in-frame LAN experience.
 - Store prices and listings come from the cached snapshots in `data/psstore/` instead of the live PlayStation endpoint.

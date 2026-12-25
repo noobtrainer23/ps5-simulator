@@ -23,7 +23,7 @@
     meta:{title:'Red Dead Redemption',developer:'Rockstar San Diego',publisher:'Rockstar Games',released:'2010-05-18',description:'John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab.'}},
     {id:'browser-grand-theft-auto-vi',name:'Grand Theft Auto VI',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,25),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-grand-theft-auto-vi/hero.jpg',grid:'assets/library/browser-grand-theft-auto-vi/cover.jpg',logo:'assets/library/browser-grand-theft-auto-vi/logo.png'},
-    meta:{title:'Grand Theft Auto VI',developer:'Fan demo (gta7)',publisher:'Not Rockstar Games',released:'2025-11-19',description:'A fan-made GTA-style open-world browser demo: drive, carjack and outrun the police in a neon city. It is not Rockstar\u2019s game.'}}];
+    meta:{title:'Grand Theft Auto VI',developer:'Fan demo (gta7)',publisher:'Not Rockstar Games',released:'2025-11-19',description:'Grand Theft Auto VI is currently under maintenance. Please try again later.'}}];
   function builtinGamesForProfile(){return builtinGames.map(base=>{const game=structuredClone(base);for(const [key,value] of Object.entries(savedGames[base.id]||{}))if(key!=='removed'&&key!=='browserBuiltin'&&!(key in game&&['id','source','platform','browserBuiltin'].includes(key)))game[key]=structuredClone(value);game.storeArt=structuredClone(base.storeArt);return game;});}
   function localGamePatch(patch={}) {
     const result={};

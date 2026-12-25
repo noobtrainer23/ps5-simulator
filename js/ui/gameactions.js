@@ -3,7 +3,7 @@
 import { h, sleep } from '../util.js';
 import { api, on, emit, artUrl, state, findGame, pushNotification, downloadFor, isInstalled } from '../state.js';
 import { sfx } from '../sound.js';
-import { optionsMenu, confirmDialog, textDialog, matchDialog, themeTrackDialog } from './dialogs.js';
+import { optionsMenu, confirmDialog, noticeDialog, textDialog, matchDialog, themeTrackDialog } from './dialogs.js';
 import { mountOverlay } from './overlay.js';
 import { startUpdate, startInstall } from './downloads.js';
 import { t } from '../i18n.js';
@@ -368,6 +368,15 @@ function watchGameShown(id) {
  */
 export async function launchGame(game, { from = null } = {}) {
   if (!game || launching) return;
+  // Grand Theft Auto VI is under maintenance: warn and do not start it.
+  if (game.id === 'browser-grand-theft-auto-vi') {
+    await noticeDialog({
+      title: 'Under maintenance',
+      message: 'Grand Theft Auto VI is currently under maintenance.\n\nPlease try again later.',
+      okLabel: 'OK',
+    });
+    return;
+  }
   // Red Dead Redemption's PlayTab page blocks framing (`frame-ancestors 'self'`),
   // so on a static host it opens in its own tab. GTA V runs inside the frame
   // once coi-serviceworker.js has isolated this page; if that failed, offer a tab.

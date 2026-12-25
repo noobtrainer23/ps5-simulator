@@ -1,6 +1,7 @@
 // Local browser-game host. The existing simulation is mounted unchanged.
 // Only this fixed browser-game route is launchable; no native transport.
-import { externalAction } from './input.js';
+import { externalAction, setGamepadPolling } from './input.js';
+import { state } from './state.js';
 import { attachValidationGate } from './game-validation.js';
 
 // Open FivePlay's game page directly in Sandbox mode and skip its launcher.
@@ -112,6 +113,10 @@ function sync(){
 function show(){
   active=true;frame.hidden=false;
   if(guideButton)guideButton.hidden=!games[id]?.external;
+  // Release the host's gamepad polling to the game: the game reads the
+  // controller through the browser Gamepad API itself, and the host must not
+  // steal its presses while it has focus. Restore when the game closes.
+  if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(false);
   showBrandCover();
   sync();focusState();
   if(games[id]?.external){focusGameFrame();requestAnimationFrame(focusGameFrame);}
@@ -122,7 +127,10 @@ function hide({back=true}={}){
   // A finished gate owns parent-window capture listeners and a redirect timer.
   // Hiding its iframe alone leaves Home unable to receive trusted touches.
   if(validationGate?.frozen){closeBrowserGame(id,{back});return;}
-  active=false;if(guideButton)guideButton.hidden=true;if(brandCover)brandCover.hidden=true;sync();frame.hidden=true;focusState();
+  active=false;if(guideButton)guideButton.hidden=true;if(brandCover)brandCover.hidden=true;
+  // Hand gamepad polling back to the host now that the game is gone.
+  if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(true);
+  sync();frame.hidden=true;focusState();
   if(back&&history.state?.browserGame===id)history.back();
 }
 

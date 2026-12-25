@@ -117,6 +117,7 @@ function show(){
   // controller through the browser Gamepad API itself, and the host must not
   // steal its presses while it has focus. Restore when the game closes.
   if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(false);
+  startGamepadTranslator();
   showBrandCover();
   sync();focusState();
   if(games[id]?.external){focusGameFrame();requestAnimationFrame(focusGameFrame);}
@@ -128,6 +129,7 @@ function hide({back=true}={}){
   // Hiding its iframe alone leaves Home unable to receive trusted touches.
   if(validationGate?.frozen){closeBrowserGame(id,{back});return;}
   active=false;if(guideButton)guideButton.hidden=true;if(brandCover)brandCover.hidden=true;
+  stopGamepadTranslator();
   // Hand gamepad polling back to the host now that the game is gone.
   if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(true);
   sync();frame.hidden=true;focusState();
@@ -180,6 +182,10 @@ export function attachBrowserGames(r,q){
   window.addEventListener('pageshow',event=>{
     if(event.persisted&&validationGate?.frozen){closeBrowserGame(id,{back:false});router.home();}
   });
+  // Keep the embedded game's canvas sized to the frame: dispatch a resize
+  // after the host window changes size (fixes blurry Minecraft on first load).
+  window.addEventListener("resize",()=>{if(active&&frame?.contentWindow){try{frame.contentWindow.dispatchEvent(new Event("resize"));}catch{}}});
+  document.addEventListener("fullscreenchange",()=>{if(active&&frame?.contentWindow){try{frame.contentWindow.dispatchEvent(new Event("resize"));}catch{}}});
   // The PS/Guide button stays with the host while the game's own input loop
   // handles its other controls. Parent input polling remains the original code.
   const poll=()=>{
@@ -212,6 +218,9 @@ export async function launchBrowserGame(gameId,emit){
     ensureGuideButton();
     child.addEventListener('load',()=>{
       focusGameFrame();setTimeout(focusGameFrame,150);
+      // Nudge the embedded client to resize its canvas (fixes blur on first load, e.g. Minecraft).
+      const nudge=()=>{if(frame?.contentWindow){try{frame.contentWindow.dispatchEvent(new Event("resize"));}catch{}}}
+      setTimeout(nudge,300);setTimeout(nudge,1200);setTimeout(nudge,3000);
       // A page without the mirror's stage messages (the static host) cannot say
       // when its loading screen ends, so keep the logo tile over it for a while,
       // then let the game show through.
@@ -306,4 +315,86 @@ export function closeBrowserGame(gameId,{back=true}={}){
     if(guideButton)guideButton.hidden=true;
   }
   send?.('game:running',[]);return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Gamepad -> keyboard/mouse translation for embedded browser games    */
+/* ------------------------------------------------------------------ */
+let translatorRaf = 0;
+const pressedKeys = new Set();
+
+function keyNameFromCode(code) {
+  return ({ KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', Space:' ', Escape:'Escape',
+    ArrowUp:'ArrowUp', ArrowDown:'ArrowDown', ArrowLeft:'ArrowLeft', ArrowRight:'ArrowRight',
+    KeyE:'e', KeyF:'f', ShiftLeft:'Shift', Tab:'Tab' })[code] || code;
+}
+function keyCodeFromCode(code) {
+  return ({ KeyW:87, KeyA:65, KeyS:83, KeyD:68, Space:32, Escape:27,
+    ArrowUp:38, ArrowDown:40, ArrowLeft:37, ArrowRight:39, KeyE:69, KeyF:70,
+    ShiftLeft:16, Tab:9 })[code] || 0;
+}
+function dispatchKeyEvent(type, code) {
+  if (!frame?.contentWindow) return;
+  const key = keyNameFromCode(code);
+  const keyCode = keyCodeFromCode(code);
+  try {
+    frame.contentWindow.dispatchEvent(new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
+  } catch {}
+}
+function translateGamepadFrame() {
+  if (!active || !frame) { translatorRaf = 0; return; }
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let pad = null;
+  for (const p of pads) if (p && p.connected) { pad = p; break; }
+  const desired = new Set();
+  if (pad) {
+    const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes || [];
+    const t = 0.35;
+    if (ly < -t) desired.add('KeyW');
+    if (ly > t) desired.add('KeyS');
+    if (lx < -t) desired.add('KeyA');
+    if (lx > t) desired.add('KeyD');
+    if (pad.buttons[12]?.pressed) desired.add('ArrowUp');
+    if (pad.buttons[13]?.pressed) desired.add('ArrowDown');
+    if (pad.buttons[14]?.pressed) desired.add('ArrowLeft');
+    if (pad.buttons[15]?.pressed) desired.add('ArrowRight');
+    if (pad.buttons[0]?.pressed) desired.add('Space');
+    if (pad.buttons[1]?.pressed) desired.add('Escape');
+    if (pad.buttons[2]?.pressed) desired.add('KeyE');
+    if (pad.buttons[3]?.pressed) desired.add('KeyF');
+    if (pad.buttons[4]?.pressed) desired.add('ShiftLeft');
+    if (pad.buttons[5]?.pressed) desired.add('KeyE');
+    if (pad.buttons[8]?.pressed) desired.add('Tab');
+    if (pad.buttons[9]?.pressed) desired.add('Escape');
+    const mx = Math.round((rx || 0) * 14);
+    const my = Math.round((ry || 0) * 14);
+    if (mx || my) {
+      try {
+        frame.contentWindow.dispatchEvent(new MouseEvent('mousemove', { movementX: mx, movementY: my, bubbles: true, cancelable: true }));
+      } catch {}
+    }
+  }
+  for (const k of desired) {
+    if (!pressedKeys.has(k)) {
+      pressedKeys.add(k);
+      dispatchKeyEvent('keydown', k);
+    }
+  }
+  for (const k of [...pressedKeys]) {
+    if (!desired.has(k)) {
+      pressedKeys.delete(k);
+      dispatchKeyEvent('keyup', k);
+    }
+  }
+  translatorRaf = requestAnimationFrame(translateGamepadFrame);
+}
+function startGamepadTranslator() {
+  if (translatorRaf) return;
+  pressedKeys.clear();
+  translatorRaf = requestAnimationFrame(translateGamepadFrame);
+}
+function stopGamepadTranslator() {
+  if (translatorRaf) { cancelAnimationFrame(translatorRaf); translatorRaf = 0; }
+  for (const k of [...pressedKeys]) dispatchKeyEvent('keyup', k);
+  pressedKeys.clear();
 }

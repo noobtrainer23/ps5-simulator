@@ -25,7 +25,7 @@ const MINECRAFT_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://mc.localh
 const RDR_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://rdr.localhost:${location.port||80}/X_RDR/?nopause=1`:'https://bigpicture.playtab.fun/playing/red-dead-redemption';
 // GTA VI opens the site's own fan-made GTA-style browser demo (MIT, gta7).
 // The relative path keeps it working under the GitHub Pages subfolder.
-const GTAVI_URL='simulations/grand-theft-auto-vi/index.html';
+const GTAVI_URL='simulations/grand-theft-auto-vi/index.html?autostart=1&v=2';
 const games=Object.freeze({
   'browser-grand-theft-auto-v':{title:'Grand Theft Auto V',external:true,url:GTAV_URL},
   'browser-minecraft':{title:'Minecraft',external:true,url:MINECRAFT_URL},

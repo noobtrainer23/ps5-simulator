@@ -21,7 +21,9 @@ if (typeof window === 'undefined') {
     try { url = new URL(request.url); } catch { return; }
     if (url.origin !== self.location.origin) return;
     event.respondWith(
-      fetch(request).then((response) => {
+      // Revalidate with the server so a site update is picked up on the next reload
+      // instead of waiting for GitHub Pages' 10-minute HTTP cache to expire.
+      fetch(request, { cache: 'no-cache' }).then((response) => {
         if (response.status === 0) return response;
         const headers = new Headers(response.headers);
         headers.set('Cross-Origin-Embedder-Policy', 'credentialless');

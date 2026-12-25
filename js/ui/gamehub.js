@@ -212,6 +212,7 @@ export class HubPanel {
         'div',
         { class: 'hub-stats' },
         isInstalled(g) ? null : h('div', { class: 'pill', html: `${icon('download')}<span>${escapeHtml(t('Not installed'))}</span>` }),
+        g.id === 'browser-grand-theft-auto-vi' ? h('div', { class: 'pill', html: `${icon('info')}<span>Fan-made demo</span>` }) : null,
         storeDemo && g.installSizeBytes ? h('div', { class: 'pill', html: `${icon('storage')}<span>Simulated size · ${escapeHtml(fmtBytes(g.installSizeBytes))}</span>` }) : null,
         pt ? h('div', { class: 'pill hub-pt', html: `${icon('clock')}<span>${fmtPlaytime(pt)}</span>` }) : null
       )

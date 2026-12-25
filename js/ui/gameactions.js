@@ -368,18 +368,15 @@ function watchGameShown(id) {
  */
 export async function launchGame(game, { from = null } = {}) {
   if (!game || launching) return;
-  if (game.id === 'browser-grand-theft-auto-vi') {
-    pushNotification({ title: game.name, body: 'This game is listed with its artwork only. It cannot be played in this site.', icon: 'info', kind: 'game', gameId: game.id });
-    return;
-  }
-  // Static hosting (GitHub Pages) cannot isolate these pages inside a frame
-  // and they block framing on their own site, so open them in a new tab.
-  if (window.browserStaticHost && (game.id === 'browser-grand-theft-auto-v' || game.id === 'browser-red-dead-redemption')) {
+  // Red Dead Redemption's PlayTab page blocks framing (`frame-ancestors 'self'`),
+  // so on a static host it opens in its own tab. GTA V runs inside the frame
+  // once coi-serviceworker.js has isolated this page; if that failed, offer a tab.
+  if (window.browserStaticHost && (game.id === 'browser-red-dead-redemption' || (game.id === 'browser-grand-theft-auto-v' && !window.crossOriginIsolated))) {
     const fiveplay = game.id === 'browser-grand-theft-auto-v';
     const ok = await confirmDialog({
       title: game.name,
       message: fiveplay
-        ? 'This game needs its own page to run in this static copy of the site.\n\nOpen it in a new tab?'
+        ? 'This browser could not enable the mode FivePlay needs to run inside the page.\n\nOpen it in a new tab?'
         : 'PlayTab does not allow Red Dead Redemption to open inside this page.\n\nOpen it in a new tab?',
       confirmLabel: 'Open in new tab',
       cancelLabel: 'Cancel',
@@ -414,7 +411,7 @@ ${t('You’ll lose any unsaved progress.')}`,
   // The single official launch sound for every game (sound.js: sfx.launch).
   sfx.launch();
   // Recorded launches keep their existing transport and transition behavior.
-  if (game.id === 'browser-the-last-of-us-part-ii-remastered' || game.id === 'browser-marvels-spider-man-2' || game.id === 'browser-elden-ring' || game.id === 'browser-hogwarts-legacy' || game.id === 'browser-god-of-war-ragnarok' || game.id === 'browser-forza-horizon-6' || game.id === 'browser-forza-horizon-5' || game.id === 'browser-cyberpunk-2077' || game.id === 'browser-black-myth-wukong' || game.id === 'browser-battlefield-6' || game.id === 'browser-grand-theft-auto-vi' || game.id === 'browser-red-dead-redemption-2') {
+  if (game.id === 'browser-the-last-of-us-part-ii-remastered' || game.id === 'browser-marvels-spider-man-2' || game.id === 'browser-elden-ring' || game.id === 'browser-hogwarts-legacy' || game.id === 'browser-god-of-war-ragnarok' || game.id === 'browser-forza-horizon-6' || game.id === 'browser-forza-horizon-5' || game.id === 'browser-cyberpunk-2077' || game.id === 'browser-black-myth-wukong' || game.id === 'browser-battlefield-6' || game.id === 'browser-red-dead-redemption-2') {
     launching = true;
     themeHold(true);
     try {

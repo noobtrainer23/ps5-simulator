@@ -10,7 +10,7 @@
   const win=()=>({fullscreen:!!document.fullscreenElement,focused:!window.browserGameSession?.active&&document.hasFocus()});
   const imageData=value=>typeof value==='string'&&value.length<3*1024*1024&&/^data:image\/(png|jpeg|webp);base64,/.test(value);
   const artKinds=['hero','logo','capsule','banner','icon'];
-  const browserGames=new Set(['browser-grand-theft-auto-v','browser-minecraft','browser-red-dead-redemption']);
+  const browserGames=new Set(['browser-grand-theft-auto-v','browser-minecraft','browser-red-dead-redemption','browser-grand-theft-auto-vi']);
   // Built-in browser game: always present on Home and in the Game Library.
   const builtinGames=[{id:'browser-grand-theft-auto-v',name:'Grand Theft Auto V',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,19),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-grand-theft-auto-v/hero.jpg',grid:'assets/library/browser-grand-theft-auto-v/cover-v4.jpg',logo:'assets/library/browser-grand-theft-auto-v/logo-v2.png'},
@@ -23,7 +23,7 @@
     meta:{title:'Red Dead Redemption',developer:'Rockstar San Diego',publisher:'Rockstar Games',released:'2010-05-18',description:'John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab.'}},
     {id:'browser-grand-theft-auto-vi',name:'Grand Theft Auto VI',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,25),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-grand-theft-auto-vi/hero.jpg',grid:'assets/library/browser-grand-theft-auto-vi/cover.jpg',logo:'assets/library/browser-grand-theft-auto-vi/logo.png'},
-    meta:{title:'Grand Theft Auto VI',developer:'Rockstar North',publisher:'Rockstar Games',released:'2025-11-19',description:'The next generation of Grand Theft Auto, in the fictional city of Leonida. This entry is listed with its artwork only and cannot be played here.'}}];
+    meta:{title:'Grand Theft Auto VI',developer:'Rockstar North',publisher:'Rockstar Games',released:'2025-11-19',description:'A fan-made GTA-style open-world browser demo: drive, carjack and outrun the police in a neon city. It is not Rockstar\u2019s game.'}}];
   function builtinGamesForProfile(){return builtinGames.map(base=>{const game=structuredClone(base);for(const [key,value] of Object.entries(savedGames[base.id]||{}))if(key!=='removed'&&key!=='browserBuiltin'&&!(key in game&&['id','source','platform','browserBuiltin'].includes(key)))game[key]=structuredClone(value);game.storeArt=structuredClone(base.storeArt);return game;});}
   function localGamePatch(patch={}) {
     const result={};

@@ -1,0 +1,10 @@
+{
+  "name": "Grand Theft Auto VI — Fan Demo",
+  "short_name": "GTA VI Demo",
+  "description": "A browser-based, GTA-style 3D open-world driving slice.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#05060a",
+  "theme_color": "#05060a",
+  "start_url": "."
+}

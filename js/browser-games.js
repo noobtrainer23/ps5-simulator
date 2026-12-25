@@ -14,18 +14,23 @@ const GTAV_PATH='/game.html?mode=sandbox&low=1&res=1280x720&fps=30&shadows=0'
   +'&fogvolumes=0&particleshadows=0&longshadows=0&flightstreaming=0&distantlights=0';
 const LOCAL_FP_HOST=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
 const GTAV_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://fiveplay.localhost:${location.port||80}${GTAV_PATH}`:`https://v2.fiveplay.lol${GTAV_PATH}`;
-// Minecraft runs from mcraft.fun, a free browser Minecraft page.
-// The host page is cross-origin isolated, so on a local server the game loads
-// through the same-port mirror, which allows the frame and its files.
-const MINECRAFT_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://mc.localhost:${location.port||80}/`:'https://mcraft.fun/';
+// Minecraft runs from mcraft.fun on a local server, where the same-port mirror
+// allows the frame and its files. On a static host mcraft.fun does not render
+// inside a frame, so there it uses Mojang's own Minecraft Classic page, which
+// allows framing.
+const MINECRAFT_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://mc.localhost:${location.port||80}/`:'https://classic.minecraft.net/';
 // Red Dead Redemption runs in PlayTab's browser emulator (ps2.playtab.fun/X_RDR).
 // On a local server the same-port mirror keeps it cross-origin isolated, starts
 // the game directly and lets its service worker keep the disc data on the device.
 const RDR_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://rdr.localhost:${location.port||80}/X_RDR/?nopause=1`:'https://bigpicture.playtab.fun/playing/red-dead-redemption';
+// GTA VI opens the site's own fan-made GTA-style browser demo (MIT, gta7).
+// The relative path keeps it working under the GitHub Pages subfolder.
+const GTAVI_URL='simulations/grand-theft-auto-vi/index.html';
 const games=Object.freeze({
   'browser-grand-theft-auto-v':{title:'Grand Theft Auto V',external:true,url:GTAV_URL},
   'browser-minecraft':{title:'Minecraft',external:true,url:MINECRAFT_URL},
   'browser-red-dead-redemption':{title:'Red Dead Redemption',external:true,url:RDR_URL},
+  'browser-grand-theft-auto-vi':{title:'Grand Theft Auto VI',external:true,url:GTAVI_URL},
 });
 let id='';
 let router,quick,frame=null,active=false,send=null,since=0,paused=true;
@@ -188,6 +193,10 @@ export async function launchBrowserGame(gameId,emit){
   const child=document.createElement('iframe');
   child.id='browser-game';child.title=cfg.title;
   child.allow='autoplay; fullscreen; gamepad; cross-origin-isolated';
+  // The direct Minecraft pages send no COEP header. A credentialless frame
+  // loads even though this page is cross-origin isolated; its storage is
+  // ephemeral for the visit.
+  if(id==='browser-minecraft'&&/^https:\/\/(?:classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url))child.credentialless=true;
   child.hidden=true;if(!cfg.external)child.style.opacity='0';frame=child;
   // FivePlay's GTA V launcher is a separate origin. Show it in the iframe and
   // let the page run its own loader; the host only provides the PS menu button.

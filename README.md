@@ -93,7 +93,7 @@ The Game Library also includes **Grand Theft Auto VI** with official GTA VI cove
 
 ## Published static site (GitHub Pages)
 
-`https://noobtrainer23.github.io/ps5-interface/` serves this folder as plain static files. `coi-serviceworker.js` adds COOP/COEP headers to the site's own responses so the page is cross-origin isolated; GTA V (FivePlay) can then use SharedArrayBuffer inside the game frame. In this static copy:
+`https://noobtrainer23.github.io/ps5-simulator/` serves this folder as plain static files. `coi-serviceworker.js` adds COOP/COEP headers to the site's own responses so the page is cross-origin isolated; GTA V (FivePlay) can then use SharedArrayBuffer inside the game frame. In this static copy:
 
 - GTA V runs inside the page frame.
 - GTA VI runs the bundled fan-made demo inside the page frame.

@@ -111,7 +111,7 @@ function sync(){
   }
 }
 function show(){
-  active=true;frame.hidden=false;
+  active=true;frame.hidden=false;frame.style.opacity='1';frame.style.pointerEvents='auto';
   if(guideButton)guideButton.hidden=!games[id]?.external;
   // Release the host's gamepad polling to the game: the game reads the
   // controller through the browser Gamepad API itself, and the host must not
@@ -132,7 +132,7 @@ function hide({back=true}={}){
   stopGamepadTranslator();
   // Hand gamepad polling back to the host now that the game is gone.
   if(!(state.passthrough&&state.passthrough.enabled))setGamepadPolling(true);
-  sync();frame.hidden=true;focusState();
+  sync();frame.hidden=true;frame.style.opacity='0';frame.style.pointerEvents='none';focusState();
   if(back&&history.state?.browserGame===id)history.back();
 }
 
@@ -211,7 +211,7 @@ export async function launchBrowserGame(gameId,emit){
   // loads even though this page is cross-origin isolated; its storage is
   // ephemeral for the visit.
   if(id==='browser-minecraft'&&/^https:\/\/(?:eaglercraftlaunchers\.github\.io|classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url))child.credentialless=true;
-  child.hidden=true;if(!cfg.external)child.style.opacity='0';frame=child;
+  child.style.opacity='0';child.style.pointerEvents='none';if(!cfg.external)child.style.opacity='0';frame=child;
   // FivePlay's GTA V launcher is a separate origin. Show it in the iframe and
   // let the page run its own loader; the host only provides the PS menu button.
   if(cfg.external){
@@ -219,7 +219,7 @@ export async function launchBrowserGame(gameId,emit){
     child.addEventListener('load',()=>{
       focusGameFrame();setTimeout(focusGameFrame,150);
       // Nudge the embedded client to resize its canvas (fixes blur on first load, e.g. Minecraft).
-      const nudge=()=>{if(frame?.contentWindow){try{frame.contentWindow.dispatchEvent(new Event("resize"));}catch{}}}
+      const nudge=()=>{if(frame?.contentWindow){try{frame.contentWindow.dispatchEvent(new Event("resize"));}catch{}try{frame.contentWindow.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}));}catch{}try{frame.contentWindow.focus();}catch{}}}
       setTimeout(nudge,300);setTimeout(nudge,1200);setTimeout(nudge,3000);
       // A page without the mirror's stage messages (the static host) cannot say
       // when its loading screen ends, so keep the logo tile over it for a while,

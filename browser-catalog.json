@@ -1,5 +1,24 @@
 [
   {
+    "id": "browser-grand-theft-auto-vi",
+    "name": "Grand Theft Auto VI",
+    "platform": "ps5",
+    "meta": {
+      "title": "Grand Theft Auto VI",
+      "developer": "Rockstar North",
+      "publisher": "Rockstar Games",
+      "released": "2025-11-19",
+      "description": "The next generation of Grand Theft Auto, in the fictional city of Leonida. Rockstar is not sending playable files here: this entry exists so the game appears in the library with its artwork."
+    },
+    "art": {
+      "hero": "hero.jpg",
+      "grid": "cover.jpg",
+      "logo": "logo.png",
+      "capsule": "cover.jpg",
+      "banner": "hero.jpg"
+    }
+  },
+  {
     "id": "browser-grand-theft-auto-v",
     "name": "Grand Theft Auto V",
     "platform": "ps5",

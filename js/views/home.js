@@ -494,7 +494,7 @@ export class HomeView {
       const selectedGame = it.game;
       const ownArtwork = artUrl(selectedGame, 'hero');
       heroBg.set(ownArtwork, { dir, still: true });
-      this.gameArtTimer = setTimeout(() => {
+      if (!window.browserStaticHost) this.gameArtTimer = setTimeout(() => {
         const controller = new AbortController();
         this.gameArtAbort = controller;
         fetch(`/api/psstore/game-art?product=${encodeURIComponent(selectedGame.storeProductId)}&locale=tr-tr`, { signal: controller.signal })

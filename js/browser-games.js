@@ -52,7 +52,7 @@ function dismissBrandCover(){
 function ensureBrandCover(){
   if(brandCover)return brandCover;
   const el=document.createElement('div');el.id='gtav-loading-brand';el.hidden=true;el.setAttribute('aria-hidden','true');
-  const img=document.createElement('img');img.src='/assets/library/browser-grand-theft-auto-v/logo.png';img.alt='';
+  const img=document.createElement('img');img.src='assets/library/browser-grand-theft-auto-v/logo.png';img.alt='';
   el.append(img);document.body.append(el);brandCover=el;
   window.addEventListener('resize',positionBrandCover);
   window.addEventListener('keydown',e=>{if(active&&games[id]?.external&&!['F1','Home','`'].includes(e.key))dismissBrandCover();},true);

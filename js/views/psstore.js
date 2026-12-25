@@ -18,7 +18,10 @@ export function loadPSStoreFeed(type = 'latest', locale = DEFAULT_LOCALE, force 
   if (!force && cached && Date.now() - cached.time < 4 * 60 * 1000) return Promise.resolve(cached.value);
   if (pending.has(cacheKey)) return pending.get(cacheKey);
   const request = (async () => {
-    const path = type === 'catalog' ? '/api/psstore/showcase' : `/api/psstore/${type === 'deals' ? 'deals' : 'latest'}?locale=${encodeURIComponent(locale)}${force ? '&refresh=1' : ''}`;
+    const staticFile = type === 'catalog' ? 'showcase' : type === 'deals' ? 'deals' : 'latest';
+    const path = window.browserStaticHost
+      ? `data/psstore/${staticFile}.json`
+      : type === 'catalog' ? '/api/psstore/showcase' : `/api/psstore/${type === 'deals' ? 'deals' : 'latest'}?locale=${encodeURIComponent(locale)}${force ? '&refresh=1' : ''}`;
     const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(18000) });
     let data;
     try { data = await response.json(); }
@@ -210,7 +213,7 @@ export class PSStoreView {
     this.featuredProduct = product;
     const art = product.art?.hero || product.art?.cover;
     const logo = product.art?.logo;
-    const safeArt = value => typeof value === 'string' && (value.startsWith('https://image.api.playstation.com/') || value.startsWith('/assets/library/')) ? value.replace(/["\\\n\r]/g, '') : '';
+    const safeArt = value => typeof value === 'string' && (value.startsWith('https://image.api.playstation.com/') || /^(?:\/)?assets\/library\//.test(value)) ? value.replace(/["\\\n\r]/g, '') : '';
     const artwork = safeArt(art);
     this.featureArt.style.backgroundImage = artwork ? `url("${artwork}")` : '';
     const logoUrl = safeArt(logo);
@@ -244,6 +247,7 @@ export class PSStoreView {
 
   async loadFeaturedArt(product) {
     if (!product || product._artState === 'loading' || product._artState === 'done' || product._artState === 'failed') return;
+    if (window.browserStaticHost) { product._artState = 'failed'; return; }
     if (!/^(?:ps5-)?[a-z0-9_-]{8,120}$/i.test(String(product.id || ''))) return;
     product._artState = 'loading';
     const controller = new AbortController();
@@ -253,7 +257,7 @@ export class PSStoreView {
       const response = await fetch(`/api/psstore/game-art?product=${encodeURIComponent(product.id)}&locale=${encodeURIComponent(this.locale)}`, { signal: controller.signal });
       if (!response.ok) throw new Error('unavailable');
       const data = await response.json();
-      const good = value => typeof value === 'string' && (value.startsWith('https://image.api.playstation.com/') || value.startsWith('/assets/library/'));
+      const good = value => typeof value === 'string' && (value.startsWith('https://image.api.playstation.com/') || /^(?:\/)?assets\/library\//.test(value));
       const art = product.art || (product.art = {});
       let changed = false;
       if (good(data.logo) && !art.logo) { art.logo = data.logo; changed = true; }
@@ -277,7 +281,7 @@ export class PSStoreView {
       const owned = !!ownedGame;
       const price = product.catalogEntry ? 'Add to Home' : product.price?.isFree ? 'Free' : product.price?.discountedPrice || product.price?.basePrice || 'Price unavailable';
       const card = h('button', { class: 'ps-store-card', 'data-store-index': String(index), 'aria-label': `${product.name}, ${owned ? 'On Home' : price}` });
-      const image = cover && (cover.startsWith('https://image.api.playstation.com/') || cover.startsWith('/assets/library/'))
+      const image = cover && (cover.startsWith('https://image.api.playstation.com/') || /^(?:\/)?assets\/library\//.test(cover))
         ? h('img', { alt: '', loading: 'lazy', decoding: 'async', fetchpriority: 'low', 'data-store-src': cover })
         : h('div', { class: 'ps-store-no-art', html: icon('gamepad') });
       if (image.tagName === 'IMG') {

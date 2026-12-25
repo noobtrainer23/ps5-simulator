@@ -61,6 +61,7 @@ export class HubView {
 
   /** A Store game gets its own logo and 16:9 background when the saved copy has none. */
   async loadStoreArt(game) {
+    if (window.browserStaticHost) return;
     if (artUrl(game, 'hero') && artUrl(game, 'logo')) return;
     if (game._storeArtPending || Date.now() - (game._storeArtTryAt || 0) < 5 * 60 * 1000) return;
     game._storeArtPending = true;
@@ -69,7 +70,7 @@ export class HubView {
       const response = await fetch(`/api/psstore/game-art?product=${encodeURIComponent(game.storeProductId)}&locale=tr-tr`);
       if (!response.ok) throw new Error('unavailable');
       const art = await response.json();
-      const good = value => typeof value === 'string' && (value.startsWith('https://image.api.playstation.com/') || value.startsWith('/assets/library/'));
+      const good = value => typeof value === 'string' && (value.startsWith('https://image.api.playstation.com/') || /^(?:\/)?assets\/library\//.test(value));
       let changed = false;
       game.storeArt = { ...(game.storeArt || {}) };
       if (good(art.hero)) { game.storeArt.hero = art.hero; changed = true; }

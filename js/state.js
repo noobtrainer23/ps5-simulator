@@ -148,9 +148,9 @@ export function pushNotification(n) {
 export function artUrl(game, key) {
   if (window.browserCapabilities && /^data:image\/(?:png|jpeg|webp);base64,/.test(game?.browserArt?.[key] || '')) return game.browserArt[key];
   if (window.browserCapabilities && /^https:\/\/image\.api\.playstation\.com\//.test(game?.storeArt?.[key] || '')) {
-    return `/api/psstore/art?url=${encodeURIComponent(game.storeArt[key])}`;
+    return window.browserStaticHost ? game.storeArt[key] : `/api/psstore/art?url=${encodeURIComponent(game.storeArt[key])}`;
   }
-  if (window.browserCapabilities && /^\/assets\/library\/[a-z0-9_-]+\/[a-z0-9._%/-]+$/i.test(game?.storeArt?.[key] || '')) return game.storeArt[key];
+  if (window.browserCapabilities && /^(?:\/)?assets\/library\/[a-z0-9_-]+\/[a-z0-9._%/-]+$/i.test(game?.storeArt?.[key] || '')) return game.storeArt[key];
   const f = game && game.art && game.art[key];
   if (!f) return null;
   return window.appUrl(`app://art/${encodeURIComponent(game.id.replace(/[^a-z0-9_-]/gi, '_'))}/${encodeURIComponent(f)}?v=${game.artVersion || 0}`);

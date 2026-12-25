@@ -368,6 +368,27 @@ function watchGameShown(id) {
  */
 export async function launchGame(game, { from = null } = {}) {
   if (!game || launching) return;
+  if (game.id === 'browser-grand-theft-auto-vi') {
+    pushNotification({ title: game.name, body: 'This game is listed with its artwork only. It cannot be played in this site.', icon: 'info', kind: 'game', gameId: game.id });
+    return;
+  }
+  // Static hosting (GitHub Pages) cannot isolate these pages inside a frame
+  // and they block framing on their own site, so open them in a new tab.
+  if (window.browserStaticHost && (game.id === 'browser-grand-theft-auto-v' || game.id === 'browser-red-dead-redemption')) {
+    const fiveplay = game.id === 'browser-grand-theft-auto-v';
+    const ok = await confirmDialog({
+      title: game.name,
+      message: fiveplay
+        ? 'This game needs its own page to run in this static copy of the site.\n\nOpen it in a new tab?'
+        : 'PlayTab does not allow Red Dead Redemption to open inside this page.\n\nOpen it in a new tab?',
+      confirmLabel: 'Open in new tab',
+      cancelLabel: 'Cancel',
+    });
+    if (ok) window.open(fiveplay
+      ? 'https://v2.fiveplay.lol/game.html?mode=sandbox&low=1&res=1280x720&fps=30&shadows=0'
+      : 'https://bigpicture.playtab.fun/playing/red-dead-redemption', '_blank', 'noopener');
+    return;
+  }
   // Owned on Steam but not on this PC: download it instead.
   if (!isInstalled(game)) return startInstall(game);
   if (state.running.has(game.id)) return continueGame(game, { from });

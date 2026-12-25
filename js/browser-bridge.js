@@ -13,14 +13,17 @@
   const browserGames=new Set(['browser-grand-theft-auto-v','browser-minecraft','browser-red-dead-redemption']);
   // Built-in browser game: always present on Home and in the Game Library.
   const builtinGames=[{id:'browser-grand-theft-auto-v',name:'Grand Theft Auto V',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,19),browserBuiltin:true,
-    storeArt:{hero:'/assets/library/browser-grand-theft-auto-v/hero.jpg',grid:'/assets/library/browser-grand-theft-auto-v/cover-v4.jpg',logo:'/assets/library/browser-grand-theft-auto-v/logo-v2.png'},
+    storeArt:{hero:'assets/library/browser-grand-theft-auto-v/hero.jpg',grid:'assets/library/browser-grand-theft-auto-v/cover-v4.jpg',logo:'assets/library/browser-grand-theft-auto-v/logo-v2.png'},
     meta:{title:'Grand Theft Auto V',developer:'Rockstar North',publisher:'Rockstar Games',released:'2013-09-17',description:'Michael, Franklin and Trevor pull heists and chase trouble across Los Santos and Blaine County. This browser version runs through FivePlay.'}},
     {id:'browser-minecraft',name:'Minecraft',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,20),browserBuiltin:true,
-    storeArt:{hero:'/assets/library/browser-minecraft/hero-v2.jpg',grid:'/assets/library/browser-minecraft/cover-v4.jpg',logo:'/assets/library/browser-minecraft/logo-v2.png'},
+    storeArt:{hero:'assets/library/browser-minecraft/hero-v2.jpg',grid:'assets/library/browser-minecraft/cover-v4.jpg',logo:'assets/library/browser-minecraft/logo-v2.png'},
     meta:{title:'Minecraft',developer:'Mojang Studios',publisher:'Mojang Studios',released:'2011-11-18',description:'Build, mine and explore a block world. This browser version is Minecraft Classic from Minecraft.net.'}},
     {id:'browser-red-dead-redemption',name:'Red Dead Redemption',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,24),browserBuiltin:true,
-    storeArt:{hero:'/assets/library/browser-red-dead-redemption/hero.jpg',grid:'/assets/library/browser-red-dead-redemption/cover.jpg',logo:'/assets/library/browser-red-dead-redemption/logo.png'},
-    meta:{title:'Red Dead Redemption',developer:'Rockstar San Diego',publisher:'Rockstar Games',released:'2010-05-18',description:'John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab.'}}];
+    storeArt:{hero:'assets/library/browser-red-dead-redemption/hero.jpg',grid:'assets/library/browser-red-dead-redemption/cover.jpg',logo:'assets/library/browser-red-dead-redemption/logo.png'},
+    meta:{title:'Red Dead Redemption',developer:'Rockstar San Diego',publisher:'Rockstar Games',released:'2010-05-18',description:'John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab.'}},
+    {id:'browser-grand-theft-auto-vi',name:'Grand Theft Auto VI',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,25),browserBuiltin:true,
+    storeArt:{hero:'assets/library/browser-grand-theft-auto-vi/hero.jpg',grid:'assets/library/browser-grand-theft-auto-vi/cover.jpg',logo:'assets/library/browser-grand-theft-auto-vi/logo.png'},
+    meta:{title:'Grand Theft Auto VI',developer:'Rockstar North',publisher:'Rockstar Games',released:'2025-11-19',description:'The next generation of Grand Theft Auto, in the fictional city of Leonida. This entry is listed with its artwork only and cannot be played here.'}}];
   function builtinGamesForProfile(){return builtinGames.map(base=>{const game=structuredClone(base);for(const [key,value] of Object.entries(savedGames[base.id]||{}))if(key!=='removed'&&key!=='browserBuiltin'&&!(key in game&&['id','source','platform','browserBuiltin'].includes(key)))game[key]=structuredClone(value);game.storeArt=structuredClone(base.storeArt);return game;});}
   function localGamePatch(patch={}) {
     const result={};
@@ -46,7 +49,7 @@
     if(matches.length>1){matches=[];}
     const entry=matches.length===1?matches[0]:null;
     if(!entry)return null;
-    const dir=`/assets/library/${encodeURIComponent(entry.id)}/`;
+    const dir=`assets/library/${encodeURIComponent(entry.id)}/`;
     const asset=file=>file?dir+file.split('/').map(encodeURIComponent).join('/'):null;
     return {hero:asset(entry.art.hero||entry.art.background||entry.art.library_hero||entry.art.header),logo:asset(entry.art.logo)};
   }
@@ -56,7 +59,7 @@
     return game;
   }
   function buildGames(){return [...builtinGamesForProfile(),...(purchasedByProfile[activeProfileKey()]||[]).map(withMatchingArt)];}
-  function safeStoreImage(value){return typeof value==='string'&&(value.startsWith('https://image.api.playstation.com/')||/^\/assets\/library\/[a-z0-9_-]+\/[a-z0-9._%/-]+$/i.test(value))?value:null;}
+  function safeStoreImage(value){return typeof value==='string'&&(value.startsWith('https://image.api.playstation.com/')||/^(?:\/)?assets\/library\/[a-z0-9_-]+\/[a-z0-9._%/-]+$/i.test(value))?value:null;}
   function hashSeed(value){let hash=2166136261;for(const char of String(value||'')){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return hash>>>0;}
   function estimatedInstallBytes(productId){return Math.round((45+hashSeed(productId)%156)*1024**3);}
   function simulatedInstallRate(){return 32*1024**2*18;}
@@ -260,6 +263,8 @@
   window.api=Object.freeze(api);
   window.browserCapabilities=Object.freeze({native:false,blockedSetting:key=>nativeKeys.has(key),unsupported:()=>unavailable('interface')});
   window.appUrl=url=>typeof url==='string'&&url.startsWith('app://art/')?url.replace('app://art/','assets/library/'):url;
+  // GitHub Pages can serve only static files: no Node API routes or proxy mirrors.
+  window.browserStaticHost=/\.github\.io$/i.test(location.hostname)||location.protocol==='file:';
   // Legacy call sites lacking a catch still show the original notification UI.
   // All other rejected promises remain visible for diagnosis.
   window.addEventListener('unhandledrejection',event=>{if(event.reason?.name==='BrowserUnsupportedError')event.preventDefault();});

@@ -179,7 +179,7 @@ export function sourceLabel(g) {
 export function sourceName(g) {
   if (g.source === 'playstation') return 'PlayStation Store';
   if (g.source === 'local') return t('This PC (installed game)');
-  if (g.source === 'browser') return t(g.id === 'browser-minecraft' ? 'Minecraft.net (browser)' : g.id === 'browser-red-dead-redemption' ? 'PlayTab (browser)' : g.id === 'browser-grand-theft-auto-vi' ? 'Fan demo (browser)' : 'FivePlay (browser)');
+  if (g.source === 'browser') return t(g.id === 'browser-minecraft' ? 'Eaglercraft (browser)' : g.id === 'browser-red-dead-redemption' ? 'PlayTab (browser)' : g.id === 'browser-grand-theft-auto-vi' ? 'Fan demo (browser)' : 'FivePlay (browser)');
   if (g.source === 'emulator') return t(g.platform === 'switch2' ? 'Nintendo Switch 2 ({emulator})' : 'Nintendo Switch ({emulator})', { emulator: g.emulator || 'Emulator' });
   return t({ steam: 'Steam', epic: 'Epic Games', xbox: 'Xbox', ubisoft: 'Ubisoft Connect', folder: 'Shortcut folder', manual: 'Added manually' }[g.source] || 'PC');
 }

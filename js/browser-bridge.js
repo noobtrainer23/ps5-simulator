@@ -17,7 +17,7 @@
     meta:{title:'Grand Theft Auto V',developer:'Rockstar North',publisher:'Rockstar Games',released:'2013-09-17',description:'Michael, Franklin and Trevor pull heists and chase trouble across Los Santos and Blaine County. This browser version runs through FivePlay.'}},
     {id:'browser-minecraft',name:'Minecraft',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,20),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-minecraft/hero-v2.jpg',grid:'assets/library/browser-minecraft/cover-v4.jpg',logo:'assets/library/browser-minecraft/logo-v2.png'},
-    meta:{title:'Minecraft',developer:'Mojang Studios',publisher:'Mojang Studios',released:'2011-11-18',description:'Build, mine and explore a block world. This browser version is Minecraft Classic from Minecraft.net.'}},
+    meta:{title:'Minecraft',developer:'Mojang Studios',publisher:'Mojang Studios',released:'2011-11-18',description:'Build, mine and explore a block world. This browser version is the Bedrock edition, played in Eaglercraft.'}},
     {id:'browser-red-dead-redemption',name:'Red Dead Redemption',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,24),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-red-dead-redemption/hero.jpg',grid:'assets/library/browser-red-dead-redemption/cover.jpg',logo:'assets/library/browser-red-dead-redemption/logo.png'},
     meta:{title:'Red Dead Redemption',developer:'Rockstar San Diego',publisher:'Rockstar Games',released:'2010-05-18',description:'John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab.'}},

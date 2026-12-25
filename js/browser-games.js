@@ -14,11 +14,11 @@ const GTAV_PATH='/game.html?mode=sandbox&low=1&res=1280x720&fps=30&shadows=0'
   +'&fogvolumes=0&particleshadows=0&longshadows=0&flightstreaming=0&distantlights=0';
 const LOCAL_FP_HOST=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
 const GTAV_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://fiveplay.localhost:${location.port||80}${GTAV_PATH}`:`https://v2.fiveplay.lol${GTAV_PATH}`;
-// Minecraft runs from mcraft.fun on a local server, where the same-port mirror
-// allows the frame and its files. On a static host mcraft.fun does not render
-// inside a frame, so there it uses Mojang's own Minecraft Classic page, which
-// allows framing.
-const MINECRAFT_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://mc.localhost:${location.port||80}/`:'https://classic.minecraft.net/';
+// Minecraft opens the Bedrock edition of Eaglercraft (the "Bedrock" entry on
+// eaglercraft.com/play). That site refuses framing, so this page loads the same
+// Bedrock client from a GitHub Pages copy, which allows framing. The client
+// needs cross-origin isolation and brings it with its own service worker.
+const MINECRAFT_URL='https://eaglercraftlaunchers.github.io/featherlauncher/clients/bedrock/';
 // Red Dead Redemption runs in PlayTab's browser emulator (ps2.playtab.fun/X_RDR).
 // On a local server the same-port mirror keeps it cross-origin isolated, starts
 // the game directly and lets its service worker keep the disc data on the device.
@@ -37,8 +37,9 @@ let router,quick,frame=null,active=false,send=null,since=0,paused=true;
 let media=[],resumeMedia=[],loading=false,validationGate=null,guideButton=null,brandCover=null,brandDismissed=false,brandTimer=0;
 // Loading stage reported by the mirrored GTA V page: intro video, title screen, ready.
 let stage='',heard=false,abortLoad=null,rdrReady=null,rdrSawReady=false;
-// Same box as FivePlay's loading-screen logo (1280x720 stage: left 95, top 492.5, 186 px).
-const FP_LOGO_BOX={stageW:1280,stageH:720,x:95,y:492.5,size:186,radius:14};
+// Covers FivePlay's loading-screen logo (1280x720 stage: left 95, top 492.5,
+// 186 px) with the classic wide Grand Theft Auto V logo.
+const FP_LOGO_BOX={stageW:1280,stageH:720,x:48,y:470,w:360,h:210,radius:14};
 export function browserGameConsumes(action){return active&&(validationGate?.frozen||(!quick?.ctl&&action!=='guide'));}
 
 function positionBrandCover(){
@@ -47,8 +48,7 @@ function positionBrandCover(){
   const s=Math.min(w/FP_LOGO_BOX.stageW,h/FP_LOGO_BOX.stageH),box=frame.getBoundingClientRect();
   const x=box.left+(w-FP_LOGO_BOX.stageW*s)/2+FP_LOGO_BOX.x*s;
   const y=box.top+(h-FP_LOGO_BOX.stageH*s)/2+FP_LOGO_BOX.y*s;
-  const size=FP_LOGO_BOX.size*s;
-  Object.assign(brandCover.style,{left:x+'px',top:y+'px',width:size+'px',height:size+'px',borderRadius:FP_LOGO_BOX.radius*s+'px'});
+  Object.assign(brandCover.style,{left:x+'px',top:y+'px',width:FP_LOGO_BOX.w*s+'px',height:FP_LOGO_BOX.h*s+'px',borderRadius:FP_LOGO_BOX.radius*s+'px'});
 }
 function dismissBrandCover(){
   if(!brandCover||brandCover.hidden)return;
@@ -196,7 +196,7 @@ export async function launchBrowserGame(gameId,emit){
   // The direct Minecraft pages send no COEP header. A credentialless frame
   // loads even though this page is cross-origin isolated; its storage is
   // ephemeral for the visit.
-  if(id==='browser-minecraft'&&/^https:\/\/(?:classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url))child.credentialless=true;
+  if(id==='browser-minecraft'&&/^https:\/\/(?:eaglercraftlaunchers\.github\.io|classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url))child.credentialless=true;
   child.hidden=true;if(!cfg.external)child.style.opacity='0';frame=child;
   // FivePlay's GTA V launcher is a separate origin. Show it in the iframe and
   // let the page run its own loader; the host only provides the PS menu button.
@@ -204,8 +204,10 @@ export async function launchBrowserGame(gameId,emit){
     ensureGuideButton();
     child.addEventListener('load',()=>{
       focusGameFrame();setTimeout(focusGameFrame,150);
-      // (A page without the mirror's stage messages keeps the old behavior.)
-      if(!heard)setTimeout(()=>{if(!heard)dismissBrandCover();},1500);
+      // A page without the mirror's stage messages (the static host) cannot say
+      // when its loading screen ends, so keep the logo tile over it for a while,
+      // then let the game show through.
+      if(!heard)setTimeout(()=>{if(!heard)dismissBrandCover();},25000);
     });
     child.src=cfg.url;
     try{

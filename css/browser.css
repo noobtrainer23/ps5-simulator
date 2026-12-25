@@ -95,7 +95,6 @@ html.windowed #drag-strip { display: none; }
 .home-view .hub.gtavi-reference .hub-logo-wrap { width:19.5rem;height:15.1rem;margin-top:18.65rem; }
 .home-view .hub.gtavi-reference .hub-logo { width:100%;height:auto;filter:none; }
 .home-view .hub.gtavi-reference .hub-desc { display:block;margin-top:2.8rem;max-width:77rem;font-size:3rem;line-height:1.4;font-weight:300; }
-.gtavi-platform { width:7.6rem;height:3.2rem;object-fit:contain; }
 .home-view:has(.hub.gtavi-reference) .tile-title { translate:-.9rem -1.2rem;gap:1rem; }
 
 /* RDR2-only reference measurements. Other hubs retain their original rules. */

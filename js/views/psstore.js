@@ -186,7 +186,9 @@ export class PSStoreView {
     const date = this.updatedAt ? new Date(this.updatedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
     const region = this.locale === 'tr-tr' ? 'Türkiye' : this.locale.toUpperCase();
     this.status.textContent = products.length
-      ? `${this.tab === 'catalog' ? `PS5 catalog · ${this.catalogCount.toLocaleString()} listings · ${this.liveCount} live updates${this.catalogDate ? ` · snapshot ${this.catalogDate}` : ''}` : this.tab === 'deals' ? 'Top discounts' : 'Newest releases'} · ${this.tab === 'catalog' ? 'alphabetical' : region} · ${matches.length.toLocaleString()} games${this.tab === 'catalog' ? '' : ` · ${this.stale ? 'cached, last updated' : 'updated'}${date ? ` ${date}` : ''}`}`
+      ? window.browserStaticHost && this.tab === 'catalog'
+        ? `PlayStation Store snapshot · ${matches.length.toLocaleString()} PS5 games · prices from ${this.updatedAt ? new Date(this.updatedAt).toLocaleDateString() : 'the snapshot'}`
+        : `${this.tab === 'catalog' ? `PS5 catalog · ${this.catalogCount.toLocaleString()} listings · ${this.liveCount} live updates${this.catalogDate ? ` · snapshot ${this.catalogDate}` : ''}` : this.tab === 'deals' ? 'Top discounts' : 'Newest releases'} · ${this.tab === 'catalog' ? 'alphabetical' : region} · ${matches.length.toLocaleString()} games${this.tab === 'catalog' ? '' : ` · ${this.stale ? 'cached, last updated' : 'updated'}${date ? ` ${date}` : ''}`}`
       : this.tab === 'deals' ? 'No PS5 discounts are listed right now.' : 'No games match that search in the latest PS5 feed.';
     this.appendCards(matches, start, start + products.length);
     this.pageLabel.textContent = `${matches.length ? this.page + 1 : 0} / ${matches.length ? pageCount : 0}`;

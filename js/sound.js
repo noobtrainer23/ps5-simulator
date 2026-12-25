@@ -47,7 +47,7 @@ function makeContext() {
  * original file, unmodified). Fetched once when this module loads and decoded
  * on the first audio graph, so a Play press starts it straight away; played
  * through the UI sound bus at its own level (UI sounds on/off and volume apply). */
-const LAUNCH_SOUND_URL = '/sounds/launch.wav';
+const LAUNCH_SOUND_URL = 'sounds/launch.wav';
 let launchBuffer = null;
 let launchDecoding = null;
 const launchBytes = fetch(LAUNCH_SOUND_URL)

@@ -55,5 +55,17 @@
       "capsule": "cover-v4.jpg",
       "banner": "hero-v2.jpg"
     }
+  },
+  {
+    "id": "browser-fifa-19",
+    "name": "FIFA 19",
+    "platform": "ps4",
+    "meta": {
+      "title": "FIFA 19",
+      "developer": "EA Vancouver",
+      "publisher": "EA Sports",
+      "released": "2018-09-28",
+      "description": "FIFA 19 runs in the browser through gamingretro (Xbox 360 edition)."
+    }
   }
 ]

@@ -26,10 +26,13 @@ const MINECRAFT_URL='simulations/minecraft-bedrock/index.html';
 // GTA VI opens the site's own fan-made GTA-style browser demo (MIT, gta7).
 // The relative path keeps it working under the GitHub Pages subfolder.
 const GTAVI_URL='simulations/grand-theft-auto-vi/index.html?autostart=1&v=2';
+// FIFA 19 runs in the browser through gamingretro's web port (Xbox 360 edition).
+const FIFA19_URL='https://fifa19.gamingretro.online/';
 const games=Object.freeze({
   'browser-grand-theft-auto-v':{title:'Grand Theft Auto V',external:true,url:GTAV_URL},
   'browser-minecraft':{title:'Minecraft',external:true,url:MINECRAFT_URL},
   'browser-grand-theft-auto-vi':{title:'Grand Theft Auto VI',external:true,url:GTAVI_URL},
+  'browser-fifa-19':{title:'FIFA 19',external:true,url:FIFA19_URL},
 });
 let id='';
 let router,quick,frame=null,active=false,send=null,since=0,paused=true;

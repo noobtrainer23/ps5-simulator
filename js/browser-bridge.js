@@ -10,7 +10,7 @@
   const win=()=>({fullscreen:!!document.fullscreenElement,focused:!window.browserGameSession?.active&&document.hasFocus()});
   const imageData=value=>typeof value==='string'&&value.length<3*1024*1024&&/^data:image\/(png|jpeg|webp);base64,/.test(value);
   const artKinds=['hero','logo','capsule','banner','icon'];
-  const browserGames=new Set(['browser-grand-theft-auto-v','browser-minecraft','browser-grand-theft-auto-vi']);
+  const browserGames=new Set(['browser-grand-theft-auto-v','browser-minecraft','browser-grand-theft-auto-vi','browser-fifa-19']);
   // Built-in browser game: always present on Home and in the Game Library.
   const builtinGames=[{id:'browser-grand-theft-auto-v',name:'Grand Theft Auto V',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,19),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-grand-theft-auto-v/hero.jpg',grid:'assets/library/browser-grand-theft-auto-v/cover-v4.jpg',logo:'assets/library/browser-grand-theft-auto-v/logo-v2.png'},
@@ -20,7 +20,10 @@
     meta:{title:'Minecraft',developer:'Mojang Studios',publisher:'Mojang Studios',released:'2011-11-18',description:'Build, mine and explore a block world. This browser version is the Bedrock edition, played in Eaglercraft.'}},
     {id:'browser-grand-theft-auto-vi',name:'Grand Theft Auto VI',source:'browser',platform:'ps5',category:'game',installed:true,addedAt:Date.UTC(2026,11,25),browserBuiltin:true,
     storeArt:{hero:'assets/library/browser-grand-theft-auto-vi/hero.jpg',grid:'assets/library/browser-grand-theft-auto-vi/cover.jpg',logo:'assets/library/browser-grand-theft-auto-vi/logo.png'},
-    meta:{title:'Grand Theft Auto VI',developer:'Fan demo (gta7)',publisher:'Not Rockstar Games',released:'2025-11-19',description:'Grand Theft Auto VI is currently under maintenance. Please try again later.'}}];
+    meta:{title:'Grand Theft Auto VI',developer:'Fan demo (gta7)',publisher:'Not Rockstar Games',released:'2025-11-19',description:'Grand Theft Auto VI is currently under maintenance. Please try again later.'}},
+    {id:'browser-fifa-19',name:'FIFA 19',source:'browser',platform:'ps4',category:'game',installed:true,addedAt:Date.UTC(2026,11,27),browserBuiltin:true,
+    storeArt:{},
+    meta:{title:'FIFA 19',developer:'EA Vancouver',publisher:'EA Sports',released:'2018-09-28',description:'FIFA 19 runs in the browser through gamingretro (Xbox 360 edition).'}}];
   function builtinGamesForProfile(){return builtinGames.map(base=>{const game=structuredClone(base);for(const [key,value] of Object.entries(savedGames[base.id]||{}))if(key!=='removed'&&key!=='browserBuiltin'&&!(key in game&&['id','source','platform','browserBuiltin'].includes(key)))game[key]=structuredClone(value);game.storeArt=structuredClone(base.storeArt);return game;});}
   function localGamePatch(patch={}) {
     const result={};

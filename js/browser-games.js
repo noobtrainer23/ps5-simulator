@@ -68,8 +68,15 @@ function ensureBrandCover(){
 function showBrandCover(){
   // Only the FivePlay page has a loading-screen logo slot to cover.
   if(id!=='browser-grand-theft-auto-v'||!active||brandDismissed||stage==='intro')return;
-  const el=ensureBrandCover();el.hidden=false;positionBrandCover();
-  clearTimeout(brandTimer);brandTimer=setTimeout(dismissBrandCover,300000);
+  const el=ensureBrandCover();
+  // The local mirror removes FivePlay's own mark, so here the logo needs no
+  // background. The plain static site cannot remove it, so a copy of the
+  // page's own tile stays behind the logo until the game starts.
+  el.classList.toggle('plate',!heard);
+  el.hidden=false;positionBrandCover();
+  // A page that cannot report its loading stages keeps the logo until the
+  // player touches the controller or the page. This timer is only a safety net.
+  clearTimeout(brandTimer);brandTimer=setTimeout(dismissBrandCover,600000);
 }
 function ensureGuideButton(){
   if(guideButton)return guideButton;
@@ -177,6 +184,9 @@ export function attachBrowserGames(r,q){
   // from the game. Give it back, except for the PS menu button and its overlay.
   document.addEventListener('pointerdown',event=>{
     if(!active||!games[id]?.external||event.target===guideButton)return;
+    // A page without the mirror's stage messages cannot say when its loading
+    // screen ends; the player's first click means the game is up.
+    dismissBrandCover();
     setTimeout(focusGameFrame,0);
   },true);
   window.addEventListener('popstate',()=>{
@@ -224,10 +234,6 @@ export async function launchBrowserGame(gameId,emit){
       // Nudge the embedded client to resize its canvas (fixes blur on first load, e.g. Minecraft).
       const nudge=()=>{if(frame?.contentWindow){try{frame.contentWindow.dispatchEvent(new Event("resize"));}catch{}try{frame.contentWindow.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}));}catch{}try{frame.contentWindow.focus();}catch{}}}
       setTimeout(nudge,300);setTimeout(nudge,1200);setTimeout(nudge,3000);
-      // A page without the mirror's stage messages (the static host) cannot say
-      // when its loading screen ends, so keep the logo tile over it for a while,
-      // then let the game show through.
-      if(!heard)setTimeout(()=>{if(!heard)dismissBrandCover();},25000);
     });
     child.src=cfg.url;
     try{
@@ -454,6 +460,9 @@ function translateGamepadFrame() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let pad = null;
   for (const p of pads) if (p && p.connected) { pad = p; break; }
+  // The first pad press means the player is in the game: drop the GTA V logo
+  // that covers the loading screen of a page that cannot report its stages.
+  if (pad && id === 'browser-grand-theft-auto-v' && pad.buttons.some(b => b?.pressed)) dismissBrandCover();
   const desired = new Set();
   const pressed = (i) => !!(pad && (pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.4));
   let wantLeft = false, wantRight = false;

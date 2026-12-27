@@ -11,8 +11,10 @@ html.windowed #drag-strip { display: none; }
   z-index: 200;
 }
 
-/* GTA V logo on FivePlay's loading-screen logo slot; removed on first click.
-   Same size, place and corner radius as the mark it replaces, no plate. */
+/* GTA V logo on FivePlay's loading-screen logo slot; removed on first input.
+   Same size, place and corner radius as the mark it replaces. The logo has no
+   background of its own. A .plate copy of the page's own tile sits behind it
+   only where FivePlay's mark cannot be removed (the plain static site). */
 #gtav-loading-brand[hidden] {
   display: none;
 }
@@ -22,8 +24,11 @@ html.windowed #drag-strip { display: none; }
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #000;
+  background: transparent;
   pointer-events: none;
+}
+#gtav-loading-brand.plate {
+  background: #08090d;
 }
 #gtav-loading-brand img {
   width: 100%;

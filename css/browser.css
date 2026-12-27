@@ -27,8 +27,12 @@ html.windowed #drag-strip { display: none; }
   background: transparent;
   pointer-events: none;
 }
+/* The static site hides FivePlay's mark by blurring and darkening that corner
+   instead of laying a hard dark square on the artwork. */
 #gtav-loading-brand.plate {
-  background: #08090d;
+  background: rgba(6, 8, 11, 0.55);
+  -webkit-backdrop-filter: blur(1.6rem) saturate(0.2) brightness(0.45);
+  backdrop-filter: blur(1.6rem) saturate(0.2) brightness(0.45);
 }
 #gtav-loading-brand img {
   width: 100%;

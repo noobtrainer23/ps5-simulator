@@ -425,8 +425,6 @@ export class HomeView {
         ? '<img class="fc27-platform" src="assets/library/browser-hogwarts-legacy/platform.png" alt="PS5"><span class="tt-name"></span>'
                 : it.game.id === 'browser-grand-theft-auto-v'
         ? '<img class="fc27-platform" src="assets/library/browser-grand-theft-auto-v/platform.png" alt="PS5"><span class="tt-name"></span>'
-        : it.game.id === 'browser-red-dead-redemption'
-        ? '<img class="fc27-platform" src="assets/library/browser-red-dead-redemption/platform.png" alt="PS5"><span class="tt-name"></span>'
         : it.game.id === 'browser-minecraft'
         ? '<img class="fc27-platform" src="assets/library/browser-minecraft/platform.png" alt="PS5"><span class="tt-name"></span>'
         : it.game.id === 'browser-god-of-war-ragnarok'
@@ -456,7 +454,7 @@ export class HomeView {
     this.titleEl.innerHTML = html;
     const nameEl = this.titleEl.querySelector('.tt-name');
     // GTA V, RDR, Minecraft and GTA VI keep the plain name in the title row; their logo sits lower, in the hub.
-    const keepName = it?.type === 'game' && ['browser-minecraft', 'browser-grand-theft-auto-v', 'browser-red-dead-redemption', 'browser-grand-theft-auto-vi'].includes(it.game.id);
+    const keepName = it?.type === 'game' && ['browser-minecraft', 'browser-grand-theft-auto-v', 'browser-grand-theft-auto-vi'].includes(it.game.id);
     if (it?.type === 'game' && nameEl && !keepName) {
       const logo = artUrl(it.game, 'logo');
       if (logo) {

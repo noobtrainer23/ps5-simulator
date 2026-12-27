@@ -377,22 +377,16 @@ export async function launchGame(game, { from = null } = {}) {
     });
     return;
   }
-  // Red Dead Redemption's PlayTab page blocks framing (`frame-ancestors 'self'`),
-  // so on a static host it opens in its own tab. GTA V runs inside the frame
-  // once coi-serviceworker.js has isolated this page; if that failed, offer a tab.
-  if (window.browserStaticHost && (game.id === 'browser-red-dead-redemption' || (game.id === 'browser-grand-theft-auto-v' && !window.crossOriginIsolated))) {
-    const fiveplay = game.id === 'browser-grand-theft-auto-v';
+  // GTA V runs inside the frame once coi-serviceworker.js has isolated this
+  // page; if that failed, offer its page in a new tab instead.
+  if (window.browserStaticHost && game.id === 'browser-grand-theft-auto-v' && !window.crossOriginIsolated) {
     const ok = await confirmDialog({
       title: game.name,
-      message: fiveplay
-        ? 'This browser could not enable the mode FivePlay needs to run inside the page.\n\nOpen it in a new tab?'
-        : 'PlayTab does not allow Red Dead Redemption to open inside this page.\n\nOpen it in a new tab?',
+      message: 'This browser could not enable the mode FivePlay needs to run inside the page.\n\nOpen it in a new tab?',
       confirmLabel: 'Open in new tab',
       cancelLabel: 'Cancel',
     });
-    if (ok) window.open(fiveplay
-      ? 'https://v2.fiveplay.lol/game.html?mode=sandbox&low=1&res=1280x720&fps=30&shadows=0'
-      : 'https://bigpicture.playtab.fun/playing/red-dead-redemption', '_blank', 'noopener');
+    if (ok) window.open('https://v2.fiveplay.lol/game.html?mode=sandbox&low=1&res=1280x720&fps=30&shadows=0', '_blank', 'noopener');
     return;
   }
   // Owned on Steam but not on this PC: download it instead.

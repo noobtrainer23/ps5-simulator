@@ -55,24 +55,5 @@
       "capsule": "cover-v4.jpg",
       "banner": "hero-v2.jpg"
     }
-  },
-  {
-    "id": "browser-red-dead-redemption",
-    "name": "Red Dead Redemption",
-    "platform": "ps5",
-    "meta": {
-      "title": "Red Dead Redemption",
-      "developer": "Rockstar San Diego",
-      "publisher": "Rockstar Games",
-      "released": "2010-05-18",
-      "description": "John Marston hunts his old gang across the American frontier in the last years of the Wild West. This browser version runs through PlayTab."
-    },
-    "art": {
-      "hero": "hero.jpg",
-      "grid": "cover.jpg",
-      "logo": "logo.png",
-      "capsule": "cover.jpg",
-      "banner": "hero.jpg"
-    }
   }
 ]

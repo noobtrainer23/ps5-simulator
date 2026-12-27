@@ -23,27 +23,23 @@ const GTAV_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://fiveplay.local
 // still downloads its 143 MB package from its own package host, once, and keeps
 // it in this site's browser cache.
 const MINECRAFT_URL='simulations/minecraft-bedrock/index.html';
-// Red Dead Redemption runs in PlayTab's browser emulator (ps2.playtab.fun/X_RDR).
-// On a local server the same-port mirror keeps it cross-origin isolated, starts
-// the game directly and lets its service worker keep the disc data on the device.
-const RDR_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://rdr.localhost:${location.port||80}/X_RDR/?nopause=1`:'https://bigpicture.playtab.fun/playing/red-dead-redemption';
 // GTA VI opens the site's own fan-made GTA-style browser demo (MIT, gta7).
 // The relative path keeps it working under the GitHub Pages subfolder.
 const GTAVI_URL='simulations/grand-theft-auto-vi/index.html?autostart=1&v=2';
 const games=Object.freeze({
   'browser-grand-theft-auto-v':{title:'Grand Theft Auto V',external:true,url:GTAV_URL},
   'browser-minecraft':{title:'Minecraft',external:true,url:MINECRAFT_URL},
-  'browser-red-dead-redemption':{title:'Red Dead Redemption',external:true,url:RDR_URL},
   'browser-grand-theft-auto-vi':{title:'Grand Theft Auto VI',external:true,url:GTAVI_URL},
 });
 let id='';
 let router,quick,frame=null,active=false,send=null,since=0,paused=true;
 let media=[],resumeMedia=[],loading=false,validationGate=null,guideButton=null,brandCover=null,brandDismissed=false,brandTimer=0;
 // Loading stage reported by the mirrored GTA V page: intro video, title screen, ready.
-let stage='',heard=false,abortLoad=null,rdrReady=null,rdrSawReady=false;
-// Covers FivePlay's loading-screen logo (1280x720 stage: left 95, top 492.5,
-// 186 px) with the classic wide Grand Theft Auto V logo.
-const FP_LOGO_BOX={stageW:1280,stageH:720,x:48,y:470,w:360,h:210,radius:14};
+let stage='',heard=false,abortLoad=null;
+// Sits on FivePlay's loading-screen logo slot (1280x720 stage: left 95,
+// top 492.5, 186 x 186, 14 px radius) and keeps its size and place, so the
+// classic Grand Theft Auto V logo takes that spot instead of a pasted tile.
+const FP_LOGO_BOX={stageW:1280,stageH:720,x:95,y:492.5,w:186,h:186,radius:14};
 export function browserGameConsumes(action){return active&&(validationGate?.frozen||(!quick?.ctl&&action!=='guide'));}
 
 function positionBrandCover(){
@@ -61,7 +57,7 @@ function dismissBrandCover(){
 function ensureBrandCover(){
   if(brandCover)return brandCover;
   const el=document.createElement('div');el.id='gtav-loading-brand';el.hidden=true;el.setAttribute('aria-hidden','true');
-  const img=document.createElement('img');img.src='assets/library/browser-grand-theft-auto-v/logo.png';img.alt='';
+  const img=document.createElement('img');img.src='assets/library/browser-grand-theft-auto-v/logo-v2.png';img.alt='';
   el.append(img);document.body.append(el);brandCover=el;
   window.addEventListener('resize',positionBrandCover);
   window.addEventListener('keydown',e=>{if(active&&games[id]?.external&&!['F1','Home','`'].includes(e.key))dismissBrandCover();},true);
@@ -171,18 +167,6 @@ export function attachBrowserGames(r,q){
   // video, the loading screen (logo tile), or the game itself (tile leaves).
   window.addEventListener('message',event=>{
     const data=event.data;
-    if(data?.source==='rdr-iframe'){
-      if(data.type==='ready'){rdrSawReady=true;const done=rdrReady;rdrReady=null;done?.();}
-      else if(data.type==='status'&&frame&&id==='browser-red-dead-redemption'){
-        const s=document.querySelector('.launch-overlay .launch-status span');
-        if(s&&data.text){s.dataset.base=String(data.text);s.textContent=s.dataset.base+(s.dataset.pct?' '+s.dataset.pct+'%':'');}
-      }
-      else if(data.type==='progress'&&frame&&id==='browser-red-dead-redemption'){
-        const s=document.querySelector('.launch-overlay .launch-status span');
-        if(s){const pct=Math.max(0,Math.min(100,Number(data.percent)||0));if(!s.dataset.base)s.dataset.base=s.textContent||'';s.dataset.pct=String(pct);s.textContent=s.dataset.base+' '+pct+'%';}
-      }
-      return;
-    }
     if(data?.source!=='gtav-iframe')return;
     heard=true;
     if(data.type==='intro'){stage='intro';if(brandCover)brandCover.hidden=true;}
@@ -223,7 +207,7 @@ export async function launchBrowserGame(gameId,emit){
   id=gameId;
   if(frame){show();emit('game:started',{id});return true;}
   if(loading)throw new Error('Browser game is starting.');
-  loading=true;send=emit;since=Date.now();rdrSawReady=false;
+  loading=true;send=emit;since=Date.now();
   const cfg=games[id];
   const child=document.createElement('iframe');
   child.id='browser-game';child.title=cfg.title;
@@ -248,11 +232,10 @@ export async function launchBrowserGame(gameId,emit){
     child.src=cfg.url;
     try{
       await new Promise((resolve,reject)=>{
-        const isRdr=id==='browser-red-dead-redemption';
-        const timer=setTimeout(()=>{abortLoad=null;reject(new Error('The game took too long to load. Check your internet connection and try again.'));},isRdr?900000:60000);
+        const timer=setTimeout(()=>{abortLoad=null;reject(new Error('The game took too long to load. Check your internet connection and try again.'));},60000);
         const settle=(fn,value)=>{abortLoad=null;clearTimeout(timer);fn(value);};
         abortLoad=()=>{const error=new Error('Launch cancelled.');error.cancelled=true;settle(reject,error);};
-        child.onload=()=>{focusGameFrame();if(isRdr){if(rdrSawReady)return settle(resolve);rdrReady=()=>settle(resolve);abortLoad=()=>{rdrReady=null;const error=new Error('Launch cancelled.');error.cancelled=true;settle(reject,error);};return;}settle(resolve);};
+        child.onload=()=>{focusGameFrame();settle(resolve);};
         child.onerror=()=>{settle(reject,new Error('The game could not load. Check your internet connection and try again.'));};
         document.body.append(child);
         showAfterLaunch(child);
@@ -325,7 +308,7 @@ export function closeBrowserGame(gameId,{back=true}={}){
   if(gameId!==id)return false;
   validationGate?.dispose();validationGate=null;
   brandDismissed=false;clearTimeout(brandTimer);brandTimer=0;if(brandCover)brandCover.hidden=true;
-  stage='';heard=false;abortLoad=null;rdrReady=null;rdrSawReady=false;
+  stage='';heard=false;abortLoad=null;
   hide({back});
   let engine=null;try{engine=frame?.contentWindow?.simulation;}catch{}
   try{engine?.input?.destroy?.();if(engine?.destroy&&engine.destroy!==engine.input?.destroy)engine.destroy();}finally{

@@ -11,7 +11,8 @@ html.windowed #drag-strip { display: none; }
   z-index: 200;
 }
 
-/* GTA V logo tile over FivePlay's loading-screen logo; removed on first click. */
+/* GTA V logo on FivePlay's loading-screen logo slot; removed on first click.
+   Same size, place and corner radius as the mark it replaces, no plate. */
 #gtav-loading-brand[hidden] {
   display: none;
 }
@@ -21,16 +22,14 @@ html.windowed #drag-strip { display: none; }
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #070907;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1.2rem 3rem rgba(0, 0, 0, 0.45);
+  background: #000;
   pointer-events: none;
 }
 #gtav-loading-brand img {
-  width: 96%;
-  height: 96%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 0.4rem 1rem rgba(0, 0, 0, 0.8));
 }
 
 /* Small host button above an external browser game, below the PS menu. */

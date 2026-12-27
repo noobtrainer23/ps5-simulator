@@ -22,7 +22,7 @@
     storeArt:{hero:'assets/library/browser-grand-theft-auto-vi/hero.jpg',grid:'assets/library/browser-grand-theft-auto-vi/cover.jpg',logo:'assets/library/browser-grand-theft-auto-vi/logo.png'},
     meta:{title:'Grand Theft Auto VI',developer:'Fan demo (gta7)',publisher:'Not Rockstar Games',released:'2025-11-19',description:'Grand Theft Auto VI is currently under maintenance. Please try again later.'}},
     {id:'browser-fifa-19',name:'FIFA 19',source:'browser',platform:'ps4',category:'game',installed:true,addedAt:Date.UTC(2026,11,27),browserBuiltin:true,
-    storeArt:{},
+    storeArt:{hero:'assets/library/browser-fifa-19/hero.jpg',grid:'assets/library/browser-fifa-19/cover-v4.jpg'},
     meta:{title:'FIFA 19',developer:'EA Vancouver',publisher:'EA Sports',released:'2018-09-28',description:'FIFA 19 runs in the browser through gamingretro (Xbox 360 edition).'}}];
   function builtinGamesForProfile(){return builtinGames.map(base=>{const game=structuredClone(base);for(const [key,value] of Object.entries(savedGames[base.id]||{}))if(key!=='removed'&&key!=='browserBuiltin'&&!(key in game&&['id','source','platform','browserBuiltin'].includes(key)))game[key]=structuredClone(value);game.storeArt=structuredClone(base.storeArt);return game;});}
   function localGamePatch(patch={}) {

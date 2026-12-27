@@ -146,7 +146,7 @@ function showGamepadHint(){
   el.id='browser-gamepad-hint';
   el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:999;background:rgba(0,0,0,.75);color:#fff;padding:10px 16px;border-radius:8px;font:14px/1.4 system-ui,sans-serif;max-width:90vw;text-align:center;pointer-events:auto;cursor:pointer;';
   el.textContent=id==='browser-minecraft'
-    ? 'Kontrolcü: oyun alanına bir kez tıklayın, sonra kolda bir tuşa basın. Yuvarlak imleç hep ekranda kalır: menüde sol çubuk, oyunda sağ çubuk onu oynatır. Cross (A) tıklar, R2/L2 saldırır/kullanır. (Kapatmak için tıklayın)'
+    ? 'Kontrolcü: oyun alanına bir kez tıklayın, sonra kolda bir tuşa basın. Yuvarlak imleç yalnız menülerde (envanter, craft, ayarlar) görünür; sol çubuk imleci oynatır, Cross (A) tıklar. Oyun içinde imleç gizlenir: sağ çubuk bakışı çevirir, D-pad sol/sağ alttaki eşyayı değiştirir. (Kapatmak için tıklayın)'
     : 'Kontrolcü için: oyun alanına bir kez tıklayın, sonra kontrolcüde bir tuşa basın. (Kapatmak için tıklayın)';
   el.addEventListener('click',hideGamepadHint);
   document.body.appendChild(el);
@@ -347,6 +347,7 @@ const pressedKeys = new Set();
 // for its mouse-only menus.
 const mcCursor = { x: 0, y: 0, shown: false, el: null, init: false };
 const mcMouse = { left: false, right: false };
+const mcHotbar = { prev: false, next: false };
 
 function keyNameFromCode(code) {
   return ({ KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', Space:' ', Escape:'Escape',
@@ -419,14 +420,32 @@ function mcMoveCursor(dx, dy, sendMouse = true) {
   }
   showMcCursor();
 }
-// In a world the round pointer follows the look stick, then drifts back to the
-// center when the stick is released (the crosshair sits there).
-function mcSettleCursor() {
-  if (!mcCursor.init || !frame) return;
-  const cx = (frame.clientWidth || innerWidth) / 2, cy = (frame.clientHeight || innerHeight) / 2;
-  if (Math.abs(cx - mcCursor.x) > 0.5) mcCursor.x += (cx - mcCursor.x) * 0.12; else mcCursor.x = cx;
-  if (Math.abs(cy - mcCursor.y) > 0.5) mcCursor.y += (cy - mcCursor.y) * 0.12; else mcCursor.y = cy;
-  showMcCursor();
+// The client calls cronusCursor(true) in a world (mouse captured) and
+// cronusCursor(false) in its menus (title, inventory, crafting, settings).
+function mcInWorld(doc) {
+  if (!doc) return false;
+  try {
+    const w = doc.defaultView || frame?.contentWindow;
+    if (w && typeof w.cronusWorld === 'boolean') return w.cronusWorld;
+    return !!doc.pointerLockElement;
+  } catch { return false; }
+}
+// In a world the round pointer is hidden; park it in the center for the next menu.
+function mcParkCursor() {
+  if (!frame) return;
+  mcCursor.x = (frame.clientWidth || innerWidth) / 2;
+  mcCursor.y = (frame.clientHeight || innerHeight) / 2;
+  hideMcCursor();
+}
+// One wheel step (60 units) selects the next or previous hotbar slot.
+function mcScrollHotbar(step) {
+  const doc = mcFrameDoc(); if (!doc) return;
+  const canvas = doc.querySelector('canvas');
+  try {
+    const Win = doc.defaultView || frame.contentWindow;
+    const EventCtor = Win.WheelEvent || WheelEvent;
+    canvas.dispatchEvent(new EventCtor('wheel', { deltaY: step * 60, deltaMode: 0, bubbles: true, cancelable: true }));
+  } catch {}
 }
 function mcMouseEvent(type, button, x, y) {
   const doc = mcFrameDoc(); if (!doc) return;
@@ -445,10 +464,10 @@ function translateGamepadFrame() {
   if (!active || !frame) { translatorRaf = 0; return; }
   const mc = id === 'browser-minecraft';
   const mcDoc = mc ? mcFrameDoc() : null;
-  const mcLocked = !!mcDoc && !!mcDoc.pointerLockElement;
-  // The round pointer stays on screen for the whole Minecraft session: in the
-  // menus it is the mouse pointer, in a world it marks the look direction.
-  if (mc && mcDoc) { mcEnsureCursorInit(); showMcCursor(); }
+  const mcWorld = !!mcDoc && mcInWorld(mcDoc);
+  // The round pointer is the mouse only in Minecraft menus (title, inventory,
+  // crafting, settings). In a world it is hidden; the right stick turns the view.
+  if (mc && mcDoc) { if (mcWorld) mcParkCursor(); else showMcCursor(); }
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let pad = null;
   for (const p of pads) if (p && p.connected) { pad = p; break; }
@@ -464,8 +483,8 @@ function translateGamepadFrame() {
     if (lx > t) desired.add('KeyD');
     if (pad.buttons[12]?.pressed) desired.add('ArrowUp');
     if (pad.buttons[13]?.pressed) desired.add('ArrowDown');
-    if (pad.buttons[14]?.pressed) desired.add('ArrowLeft');
-    if (pad.buttons[15]?.pressed) desired.add('ArrowRight');
+    if (pad.buttons[14]?.pressed && !mcWorld) desired.add('ArrowLeft');
+    if (pad.buttons[15]?.pressed && !mcWorld) desired.add('ArrowRight');
     if (pad.buttons[0]?.pressed) desired.add('Space');
     if (pad.buttons[1]?.pressed) desired.add('Escape');
     if (pad.buttons[2]?.pressed) desired.add('KeyE');
@@ -478,7 +497,7 @@ function translateGamepadFrame() {
     if (pad.buttons[11]?.pressed) desired.add('ControlLeft');
     const mx = Math.round((rx || 0) * 14);
     const my = Math.round((ry || 0) * 14);
-    if (mc && mcDoc && !mcLocked) {
+    if (mc && mcDoc && !mcWorld) {
       // Minecraft menus are mouse-only: both sticks move the round pointer,
       // Cross (or R2) left-clicks it and L2 right-clicks it.
       const dx = Math.round(lx * 11 + (rx || 0) * 17);
@@ -488,13 +507,13 @@ function translateGamepadFrame() {
       wantRight = pressed(6);
     } else {
       if (mc) {
-        // In a world (mouse captured by the game): triggers attack and use.
-        // The round pointer follows the look stick and settles back to center.
+        // In a world: triggers attack and use. D-pad left/right change the
+        // hotbar slot (one wheel step per press).
         wantLeft = pressed(7);
         wantRight = pressed(6);
-        const cdx = Math.round((rx || 0) * 17), cdy = Math.round((ry || 0) * 17);
-        if (cdx || cdy) mcMoveCursor(cdx, cdy, false);
-        else mcSettleCursor();
+        const prev = !!pad.buttons[14]?.pressed, next = !!pad.buttons[15]?.pressed;
+        if (prev !== mcHotbar.prev) { mcHotbar.prev = prev; if (prev) mcScrollHotbar(-1); }
+        if (next !== mcHotbar.next) { mcHotbar.next = next; if (next) mcScrollHotbar(1); }
       }
       if (mx || my) {
         try { frame.contentWindow.postMessage({ source: 'gamesimu-gamepad', type: 'mousemove', movementX: mx, movementY: my }, '*'); } catch {}
@@ -510,7 +529,7 @@ function translateGamepadFrame() {
       }
     }
   }
-  if (mc && !mcLocked) {
+  if (mc && !mcWorld) {
     // Minecraft menus use the pointer, not the keyboard. Drop letter, space and
     // arrow keys so a focused text box (for example the search box) does not
     // get "wasd" typed into it while the pointer moves. Escape still closes a
@@ -545,7 +564,8 @@ function translateGamepadFrame() {
 function startGamepadTranslator() {
   if (translatorRaf) return;
   pressedKeys.clear();
-  mcCursor.init = false; mcMouse.left = false; mcMouse.right = false; hideMcCursor();
+  mcCursor.init = false; mcMouse.left = false; mcMouse.right = false;
+  mcHotbar.prev = false; mcHotbar.next = false; hideMcCursor();
   translatorRaf = requestAnimationFrame(translateGamepadFrame);
 }
 function stopGamepadTranslator() {
@@ -554,5 +574,6 @@ function stopGamepadTranslator() {
   pressedKeys.clear();
   if (mcMouse.left) { mcMouse.left = false; const p = mcButtonCenter(); mcMouseEvent('mouseup', 0, p.x, p.y); }
   if (mcMouse.right) { mcMouse.right = false; const p = mcButtonCenter(); mcMouseEvent('mouseup', 2, p.x, p.y); }
+  mcHotbar.prev = false; mcHotbar.next = false;
   hideMcCursor();
 }

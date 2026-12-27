@@ -109007,7 +109007,7 @@ playing.</p>
                                                                                                                                                             log(`[page] first frame after ${ms()} ms`);
                                                                                                                                                     }
                                                                                                                                                     ,
-                                                                                                                                                    cronusCursor: (on) => {
+                                                                                                                                                    cronusCursor: (on) => { window.cronusWorld = !!on;
                                                                                                                                                         wantLock = !!on;
                                                                                                                                                         if (wantLock && !locked() && !fps.isOpen())
                                                                                                                                                             lock();

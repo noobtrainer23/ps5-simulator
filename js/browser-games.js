@@ -16,10 +16,13 @@ const GTAV_PATH='/game.html?mode=sandbox&low=1&res=1280x720&fps=30&shadows=0'
 const LOCAL_FP_HOST=/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
 const GTAV_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://fiveplay.localhost:${location.port||80}${GTAV_PATH}`:`https://v2.fiveplay.lol${GTAV_PATH}`;
 // Minecraft opens the Bedrock edition of Eaglercraft (the "Bedrock" entry on
-// eaglercraft.com/play). That site refuses framing, so this page loads the same
-// Bedrock client from a GitHub Pages copy, which allows framing. The client
-// needs cross-origin isolation and brings it with its own service worker.
-const MINECRAFT_URL=LOCAL_FP_HOST&&location.protocol==='http:'?`http://mc.localhost:${location.port||80}/`:'https://eaglercraftlaunchers.github.io/featherlauncher/clients/bedrock/';
+// eaglercraft.com/play). That site refuses framing, so this project keeps the
+// same Bedrock client page in simulations/minecraft-bedrock/. Serving it from
+// this site makes the frame same-origin, so the gamepad translator can send
+// keys and mouse events straight into the game (menus and gameplay). The client
+// still downloads its 143 MB package from its own package host, once, and keeps
+// it in this site's browser cache.
+const MINECRAFT_URL='simulations/minecraft-bedrock/index.html';
 // Red Dead Redemption runs in PlayTab's browser emulator (ps2.playtab.fun/X_RDR).
 // On a local server the same-port mirror keeps it cross-origin isolated, starts
 // the game directly and lets its service worker keep the disc data on the device.
@@ -142,7 +145,9 @@ function showGamepadHint(){
   const el=document.createElement('div');
   el.id='browser-gamepad-hint';
   el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:999;background:rgba(0,0,0,.75);color:#fff;padding:10px 16px;border-radius:8px;font:14px/1.4 system-ui,sans-serif;max-width:90vw;text-align:center;pointer-events:auto;cursor:pointer;';
-  el.textContent='Kontrolcü için: oyun alanına bir kez tıklayın, sonra kontrolcüde bir tuşa basın. (Kapatmak için tıklayın)';
+  el.textContent=id==='browser-minecraft'
+    ? 'Kontrolcü: oyun alanına bir kez tıklayın, sonra kolda bir tuşa basın. Menüde sol çubuk imleci oynatır; Cross (A) tıklar. (Kapatmak için tıklayın)'
+    : 'Kontrolcü için: oyun alanına bir kez tıklayın, sonra kontrolcüde bir tuşa basın. (Kapatmak için tıklayın)';
   el.addEventListener('click',hideGamepadHint);
   document.body.appendChild(el);
   setTimeout(hideGamepadHint,9000);
@@ -223,10 +228,8 @@ export async function launchBrowserGame(gameId,emit){
   const child=document.createElement('iframe');
   child.id='browser-game';child.title=cfg.title;
   child.allow='autoplay; fullscreen; gamepad; cross-origin-isolated';
-  // The direct Minecraft pages send no COEP header. A credentialless frame
-  // loads even though this page is cross-origin isolated; its storage is
-  // ephemeral for the visit.
-  if(id==='browser-minecraft'&&(cfg.url.startsWith('http://mc.localhost')||cfg.url.startsWith('http://minecraft.localhost')||/^https:\/\/(?:eaglercraftlaunchers\.github\.io|classic\.minecraft\.net|mcraft\.fun)\//.test(cfg.url)))child.credentialless=true;
+  // Minecraft is same-origin (simulations/minecraft-bedrock/) so it shares the
+  // site's isolation headers and its package cache; it needs no credentialless frame.
   child.style.opacity='0';child.style.pointerEvents='none';if(!cfg.external)child.style.opacity='0';frame=child;
   // FivePlay's GTA V launcher is a separate origin. Show it in the iframe and
   // let the page run its own loader; the host only provides the PS menu button.
@@ -339,31 +342,95 @@ export function closeBrowserGame(gameId,{back=true}={}){
 /* ------------------------------------------------------------------ */
 let translatorRaf = 0;
 const pressedKeys = new Set();
+// Minecraft is same-origin. Its Bedrock client has no gamepad code, so it gets
+// controller events as keyboard keys, mouse buttons and an on-screen pointer
+// for its mouse-only menus.
+const mcCursor = { x: 0, y: 0, shown: false, el: null, init: false };
+const mcMouse = { left: false, right: false };
 
 function keyNameFromCode(code) {
   return ({ KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', Space:' ', Escape:'Escape',
     ArrowUp:'ArrowUp', ArrowDown:'ArrowDown', ArrowLeft:'ArrowLeft', ArrowRight:'ArrowRight',
-    KeyE:'e', KeyF:'f', ShiftLeft:'Shift', Tab:'Tab' })[code] || code;
+    KeyE:'e', KeyF:'f', ShiftLeft:'Shift', ControlLeft:'Control', Tab:'Tab' })[code] || code;
 }
 function keyCodeFromCode(code) {
   return ({ KeyW:87, KeyA:65, KeyS:83, KeyD:68, Space:32, Escape:27,
     ArrowUp:38, ArrowDown:40, ArrowLeft:37, ArrowRight:39, KeyE:69, KeyF:70,
-    ShiftLeft:16, Tab:9 })[code] || 0;
+    ShiftLeft:16, ControlLeft:17, Tab:9 })[code] || 0;
 }
 function dispatchKeyEvent(type, code) {
   if (!frame?.contentWindow) return;
   const key = keyNameFromCode(code);
   const keyCode = keyCodeFromCode(code);
   try { frame.contentWindow.postMessage({ source: 'gamesimu-gamepad', type, code, key, keyCode }, '*'); } catch {}
-  // Same-origin (local mirror) frames can also receive the event directly.
-  try { frame.contentWindow.dispatchEvent(new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true })); } catch {}
+  // Same-origin game frames (Minecraft, local mirrors) receive the event directly.
+  try {
+    const Win = frame.contentWindow;
+    const EventCtor = Win.KeyboardEvent || KeyboardEvent;
+    Win.dispatchEvent(new EventCtor(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true }));
+  } catch {}
+}
+function mcFrameDoc() {
+  if (!frame) return null;
+  try { const doc = frame.contentDocument; return doc && doc.querySelector('canvas') ? doc : null; } catch { return null; }
+}
+function ensureMcCursor() {
+  if (mcCursor.el) return mcCursor.el;
+  const el = document.createElement('div');
+  el.id = 'mc-gamepad-cursor'; el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = 'position:fixed;z-index:245;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.55),inset 0 0 0 3px rgba(0,0,0,.35);background:rgba(255,255,255,.2);pointer-events:none;display:none;';
+  document.body.append(el); mcCursor.el = el; return el;
+}
+function showMcCursor() {
+  if (!frame) return;
+  const el = ensureMcCursor(), r = frame.getBoundingClientRect();
+  el.style.display = 'block';
+  el.style.left = (r.left + mcCursor.x) + 'px';
+  el.style.top = (r.top + mcCursor.y) + 'px';
+  mcCursor.shown = true;
+}
+function hideMcCursor() {
+  if (mcCursor.el && mcCursor.shown) { mcCursor.el.style.display = 'none'; mcCursor.shown = false; }
+}
+function mcMoveCursor(dx, dy) {
+  const doc = mcFrameDoc(); if (!doc) return;
+  if (!mcCursor.init) { mcCursor.x = (frame.clientWidth || innerWidth) / 2; mcCursor.y = (frame.clientHeight || innerHeight) / 2; mcCursor.init = true; }
+  const w = frame.clientWidth || innerWidth, h = frame.clientHeight || innerHeight;
+  mcCursor.x = Math.max(4, Math.min(w - 4, mcCursor.x + dx));
+  mcCursor.y = Math.max(4, Math.min(h - 4, mcCursor.y + dy));
+  const canvas = doc.querySelector('canvas');
+  try {
+    const Win = doc.defaultView || frame.contentWindow;
+    const EventCtor = Win.MouseEvent || MouseEvent;
+    canvas.dispatchEvent(new EventCtor('mousemove', { bubbles: true, cancelable: true, clientX: mcCursor.x, clientY: mcCursor.y, buttons: 0 }));
+  } catch {}
+  showMcCursor();
+}
+function mcMouseEvent(type, button, x, y) {
+  const doc = mcFrameDoc(); if (!doc) return;
+  const canvas = doc.querySelector('canvas');
+  try {
+    const Win = doc.defaultView || frame.contentWindow;
+    const EventCtor = Win.MouseEvent || MouseEvent;
+    canvas.dispatchEvent(new EventCtor(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button, buttons: type === 'mousedown' ? (button === 0 ? 1 : 2) : 0 }));
+  } catch {}
+}
+function mcButtonCenter() {
+  if (!mcCursor.init) { mcCursor.x = (frame?.clientWidth || innerWidth) / 2; mcCursor.y = (frame?.clientHeight || innerHeight) / 2; mcCursor.init = true; }
+  return { x: mcCursor.x, y: mcCursor.y };
 }
 function translateGamepadFrame() {
   if (!active || !frame) { translatorRaf = 0; return; }
+  const mc = id === 'browser-minecraft';
+  const mcDoc = mc ? mcFrameDoc() : null;
+  const mcLocked = !!mcDoc && !!mcDoc.pointerLockElement;
+  if (mc && mcLocked) hideMcCursor();
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let pad = null;
   for (const p of pads) if (p && p.connected) { pad = p; break; }
   const desired = new Set();
+  const pressed = (i) => !!(pad && (pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.4));
+  let wantLeft = false, wantRight = false;
   if (pad) {
     const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes || [];
     const t = 0.35;
@@ -383,11 +450,47 @@ function translateGamepadFrame() {
     if (pad.buttons[5]?.pressed) desired.add('KeyE');
     if (pad.buttons[8]?.pressed) desired.add('Tab');
     if (pad.buttons[9]?.pressed) desired.add('Escape');
+    if (pad.buttons[10]?.pressed) desired.add('ShiftLeft');
+    if (pad.buttons[11]?.pressed) desired.add('ControlLeft');
     const mx = Math.round((rx || 0) * 14);
     const my = Math.round((ry || 0) * 14);
-    if (mx || my) {
-      try { frame.contentWindow.postMessage({ source: 'gamesimu-gamepad', type: 'mousemove', movementX: mx, movementY: my }, '*'); } catch {}
-      try { frame.contentWindow.dispatchEvent(new MouseEvent('mousemove', { movementX: mx, movementY: my, bubbles: true, cancelable: true })); } catch {}
+    if (mc && mcDoc && !mcLocked) {
+      // Minecraft menus use a mouse pointer: both sticks move an on-screen
+      // pointer, Cross clicks it, and the triggers click it too.
+      const dx = Math.round(lx * 11 + (rx || 0) * 17);
+      const dy = Math.round(ly * 11 + (ry || 0) * 17);
+      if (dx || dy) mcMoveCursor(dx, dy);
+      wantLeft = pressed(7) || !!pad.buttons[0]?.pressed;
+      wantRight = pressed(6);
+    } else {
+      if (mc) {
+        // In a world (mouse captured by the game): triggers attack and use.
+        wantLeft = pressed(7);
+        wantRight = pressed(6);
+      }
+      if (mx || my) {
+        try { frame.contentWindow.postMessage({ source: 'gamesimu-gamepad', type: 'mousemove', movementX: mx, movementY: my }, '*'); } catch {}
+        try {
+          const Win = frame.contentWindow;
+          const EventCtor = Win.MouseEvent || MouseEvent;
+          const ev = new EventCtor('mousemove', { movementX: mx, movementY: my, bubbles: true, cancelable: true });
+          // Older engines ignore movementX/movementY in the constructor options.
+          if (ev.movementX !== mx) { try { Object.defineProperty(ev, 'movementX', { value: mx }); } catch {} }
+          if (ev.movementY !== my) { try { Object.defineProperty(ev, 'movementY', { value: my }); } catch {} }
+          Win.dispatchEvent(ev);
+        } catch {}
+      }
+    }
+  }
+  if (mc) {
+    const point = mcButtonCenter();
+    if (wantLeft !== mcMouse.left) {
+      mcMouse.left = wantLeft;
+      mcMouseEvent(wantLeft ? 'mousedown' : 'mouseup', 0, point.x, point.y);
+    }
+    if (wantRight !== mcMouse.right) {
+      mcMouse.right = wantRight;
+      mcMouseEvent(wantRight ? 'mousedown' : 'mouseup', 2, point.x, point.y);
     }
   }
   for (const k of desired) {
@@ -407,10 +510,14 @@ function translateGamepadFrame() {
 function startGamepadTranslator() {
   if (translatorRaf) return;
   pressedKeys.clear();
+  mcCursor.init = false; mcMouse.left = false; mcMouse.right = false; hideMcCursor();
   translatorRaf = requestAnimationFrame(translateGamepadFrame);
 }
 function stopGamepadTranslator() {
   if (translatorRaf) { cancelAnimationFrame(translatorRaf); translatorRaf = 0; }
   for (const k of [...pressedKeys]) dispatchKeyEvent('keyup', k);
   pressedKeys.clear();
+  if (mcMouse.left) { mcMouse.left = false; const p = mcButtonCenter(); mcMouseEvent('mouseup', 0, p.x, p.y); }
+  if (mcMouse.right) { mcMouse.right = false; const p = mcButtonCenter(); mcMouseEvent('mouseup', 2, p.x, p.y); }
+  hideMcCursor();
 }

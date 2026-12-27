@@ -75,7 +75,9 @@ This game needs an internet connection and a current Chrome or Edge with graphic
 
 ## Built-in Minecraft
 
-The Home row and Game Library also include **Minecraft** as the second built-in browser game. Its cover and hero background are local files in `assets/library/browser-minecraft/`. **Play** plays the same PS5 launch animation, then opens **Eaglercraft Bedrock**, the Bedrock edition entry on `https://eaglercraft.com/play`, in a full-screen frame. That site refuses framing, so the page uses the same Bedrock client from its GitHub Pages copy at `https://eaglercraftlaunchers.github.io/featherlauncher/clients/bedrock/`, which allows framing. The client builds cross-origin isolation with its own service worker, so the frame is credentialless and its storage is separate for the visit. The first start downloads about 143 MB of game files (the update shows the progress), keeps them in the browser cache, then opens the game's own menus. The game needs a keyboard, a mouse and an internet connection.
+The Home row and Game Library also include **Minecraft** as the second built-in browser game. Its cover and hero background are local files in `assets/library/browser-minecraft/`. **Play** plays the same PS5 launch animation, then opens **Eaglercraft Bedrock**, the Bedrock edition entry on `https://eaglercraft.com/play`, in a full-screen frame. That site refuses framing, so the project keeps the same Bedrock client page in `simulations/minecraft-bedrock/` (from the client's GitHub Pages copy) and loads it from this site. The frame is same-origin, so it shares this site's cross-origin isolation and browser cache. The client downloads its package (about 143 MB) from its own package host on the first start (the update shows the progress), keeps it in the browser cache, then opens the game's own menus.
+
+Controller: the Bedrock client has no gamepad code of its own, so the host translates the controller for it. Left stick walks (WASD), right stick looks around once the mouse is captured, Cross jumps (and clicks in menus), Square opens the inventory, Circle and Start open the menu, L3 sneaks, R3 sprints, L2 uses or places and R2 attacks or mines. In menus the sticks move an on-screen pointer and Cross, L2 or R2 click it. Click the game area once first: the browser only lets the mouse be captured after a real click, and only then does the right stick turn the view. The game also needs an internet connection.
 
 ## Built-in Red Dead Redemption
 
@@ -97,6 +99,6 @@ The Game Library also includes **Grand Theft Auto VI** with official GTA VI cove
 
 - GTA V runs inside the page frame.
 - GTA VI shows an "Under maintenance" message and does not launch.
-- Minecraft runs Eaglercraft Bedrock (`https://eaglercraftlaunchers.github.io/featherlauncher/clients/bedrock/`) inside the page frame, in a credentialless frame. Its first start downloads about 143 MB.
+- Minecraft runs Eaglercraft Bedrock from `simulations/minecraft-bedrock/` inside the page frame, same-origin, so the controller translation works there too. Its first start downloads about 143 MB.
 - Red Dead Redemption's PlayTab page refuses framing (`frame-ancestors 'self'`), and static hosting cannot proxy it, so Play offers to open it in a new tab. The Node server (`server.mjs`) still mirrors it for the full in-frame LAN experience.
 - Store prices and listings come from the cached snapshots in `data/psstore/` instead of the live PlayStation endpoint.
